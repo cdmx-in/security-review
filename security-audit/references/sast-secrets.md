@@ -1,0 +1,234 @@
+# SAST and Secret Scanning
+
+Verified tool syntax. Flags changed recently in gitleaks and Semgrep; most blog posts
+online are stale. Use what is here.
+
+## Contents
+- [Install](#install)
+- [Secret scanning — gitleaks](#secret-scanning--gitleaks)
+- [Secret scanning — TruffleHog](#secret-scanning--trufflehog)
+- [Secret triage](#secret-triage)
+- [Remediation: rotate then scrub](#remediation-rotate-then-scrub)
+- [SAST — Semgrep](#sast--semgrep)
+- [SAST — Bandit (Python)](#sast--bandit-python)
+- [SAST — gosec (Go)](#sast--gosec-go)
+- [Degraded path: no tools installed](#degraded-path-no-tools-installed)
+
+## Install
+
+Windows first, since that is where this usually runs.
+
+```powershell
+winget install Gitleaks.Gitleaks      # or: scoop install gitleaks
+pip install semgrep                    # native Windows since the Summer 2025 release; no WSL needed
+pip install "bandit[sarif,toml]"       # sarif extra is required for -f sarif
+scoop install trufflehog               # no winget package; or grab the release binary
+go install github.com/securego/gosec/v2/cmd/gosec@latest
+```
+
+macOS/Linux: `brew install gitleaks semgrep trufflehog gosec`.
+
+Everything here is free and account-free. Two network caveats: `semgrep --config p/…`
+fetches rules over the network and sends metrics unless you pass `--metrics=off`, and
+TruffleHog's verification feature calls the credential's live API by design.
+
+## Secret scanning — gitleaks
+
+The CLI changed in v8.19. Use `git` / `dir` / `stdin`. The `detect` and `protect`
+subcommands still work but are deprecated and hidden from `--help` — if you see them
+in a tutorial, that tutorial is old.
+
+```bash
+# Full git history — the important one. Scans every commit by default.
+gitleaks git -v .
+
+# Machine-readable
+gitleaks git -f json -r gitleaks-report.json .
+gitleaks git -f sarif -r gitleaks.sarif .
+
+# All branches, or a commit range
+gitleaks git --log-opts="--all" .
+gitleaks git --log-opts="--all commitA..commitB" .
+
+# Working tree only, no history (fast, and works outside a git repo)
+gitleaks dir -v .
+
+# Staged changes, for a pre-commit hook
+gitleaks git --pre-commit --staged --redact -v
+```
+
+Exit codes: `0` clean, `1` leaks found or error, `126` unknown flag. Override the
+findings exit code with `--exit-code N`.
+
+Suppression: `.gitleaksignore` at the repo root holding report `Fingerprint` values,
+or a `.gitleaks.toml` with regex/path/stopword allowlists. Baseline workflow for an
+existing repo drowning in findings:
+
+```bash
+gitleaks git --report-path baseline.json .
+gitleaks git --baseline-path baseline.json --report-path new.json .   # only new leaks
+```
+
+Gotcha: fingerprints include the commit SHA, so rewriting history invalidates every
+entry in `.gitleaksignore`.
+
+## Secret scanning — TruffleHog
+
+The differentiator is verification: it calls the credential's API to check whether it
+is still live. That takes findings from "looks like a key" to "this key works right now".
+
+```bash
+# Full history, verified and unknown results, JSON out
+trufflehog git file://. --results=verified,unknown --json
+
+# Gate a pipeline on it
+trufflehog git file://. --results=verified --fail
+
+# Filesystem, no history
+trufflehog filesystem ./dist --results=verified
+
+# Incremental
+trufflehog git file://. --since-commit HEAD~50
+```
+
+Exit code with `--fail` is **183**, not 1. Gate on that specific code. Without
+`--fail` it exits 0 even with findings.
+
+`--results=verified|unknown|unverified|filtered_unverified` replaces the deprecated
+`--only-verified`. Use `--no-verification` for air-gapped runs, which reduces it to a
+pattern scanner. `-x/--exclude-paths FILE` takes newline-separated path regexes.
+
+Two gotchas: it clones local repos to a temp directory before scanning unless you pass
+`--trust-local-git-config` (trusted repos only), and it exits 0 on an invalid
+`--since-commit` rather than erroring.
+
+Do not scan with `--results=verified` alone during an audit. A revoked-but-real
+historical secret still tells you a credential leaked and was never rotated properly.
+Use `verified,unknown`.
+
+## Secret triage
+
+For each hit, in order:
+
+1. **Is the value real?** `placeholder`, `your-key-here`, `xxx`, and obvious test
+   fixtures are not findings. Check the shape against the provider's format.
+2. **Is it reachable?** A key in `dist/`, `.next/`, or any client bundle is public
+   the moment the app is deployed. That is automatically more severe than the same
+   key in a server-only file.
+3. **What is the blast radius?** These are critical no matter where they appear:
+   - `service_role` (Supabase) — bypasses row-level security entirely
+   - `AKIA…` (AWS access key) — exposed AWS keys have produced six-figure bills in hours
+   - `sk_live_…` (Stripe secret) — live payment operations
+   - `sk-…` / `sk-ant-…` (LLM provider keys) — billable, and AI-credential leaks rose
+     81% year over year
+   - Any private key block (`-----BEGIN … PRIVATE KEY-----`)
+4. **Is it in history only?** Still live. `git rm` does not remove anything; git is
+   append-only and every clone has the full history.
+
+Never paste the full value into the report. Location, type, first 4 characters.
+
+## Remediation: rotate then scrub
+
+Users get this backwards constantly. State the order explicitly.
+
+1. **Rotate the credential at the provider.** Until this happens the secret is
+   compromised, and nothing else you do matters.
+2. **Then** scrub history if you still want it gone:
+   `git filter-repo --path .env --invert-paths` (or BFG), force-push, and have every
+   collaborator re-clone. Stale clones and forks keep the old objects.
+3. Add `.env*` to `.gitignore` and enable push protection on the host.
+
+Scrubbing without rotating is the single most common mistake in this area.
+
+## SAST — Semgrep
+
+The polyglot baseline: JS/TS, Python, Go, Java, C#, and more in the free engine.
+
+```bash
+semgrep scan --config p/security-audit --config p/owasp-top-ten .
+
+# CI-ready: fail on findings, SARIF to a file, no telemetry
+semgrep scan --config p/security-audit --error --metrics=off --sarif-output=semgrep.sarif .
+
+# Only what this branch introduced
+semgrep scan --config p/security-audit --baseline-commit=main .
+```
+
+Useful rulesets: `p/security-audit`, `p/owasp-top-ten`, `p/cwe-top-25`, `p/secrets`,
+`p/jwt`, `p/sql-injection`, plus language packs `p/javascript`, `p/typescript`,
+`p/python`, `p/golang`, `p/java`, `p/csharp`.
+
+**Semgrep exits 0 even with findings unless you pass `--error`.** This silently
+no-ops many CI setups. Other codes: 2 internal failure, 5 invalid YAML, 7 invalid
+rule, 13 invalid API key.
+
+Suppression: `.semgrepignore` (gitignore syntax), inline `// nosemgrep: rule-id`,
+or `--baseline-commit`. Known bug: `nosemgrep` comments are ignored when writing with
+`--sarif-output`; redirect `--sarif > file` instead if that bites.
+
+Fully offline: download the ruleset YAML once, then `--config ./rules.yaml`.
+`--config auto` and the Pro engine require `semgrep login`; nothing else does.
+
+## SAST — Bandit (Python)
+
+```bash
+bandit -r . -f sarif -o bandit.sarif
+bandit -r . -ll -ii              # medium+ severity and confidence only, much less noise
+bandit -r . -x ./tests,./venv
+```
+
+Exit 1 when issues at or above the threshold are found; `--exit-zero` forces 0.
+
+Suppression: inline `# nosec B608`, `-s B101,B601` to skip test IDs, `-x` for paths.
+Baseline (JSON only): `bandit -r . -f json -o baseline.json`, then
+`bandit -r . -b baseline.json`.
+
+`-ll -ii` is almost always the right default. Bandit at full sensitivity flags every
+`assert` in a test suite and buries the real findings.
+
+## SAST — gosec (Go)
+
+```bash
+gosec -fmt sarif -out gosec.sarif -stdout ./...
+gosec -severity medium -confidence medium ./...
+gosec -exclude-dir=vendor ./...
+```
+
+Exit 0 when clean, 1 on findings or a processing error; `-no-fail` always exits 0.
+
+Suppression: inline `// #nosec G402 -- reason`. Keep suppressions honest with
+`-nosec-require-rules -nosec-require-justification`, and keep them visible in the
+report with `-track-suppressions`. Per-path rules:
+`--exclude-rules="cmd/.*:G204,G304"`.
+
+## Degraded path: no tools installed
+
+Grep still finds the high-frequency classes. Label these as pattern-matched, not
+scanner-verified, and verify each by reading the code.
+
+```bash
+# Client-exposed secrets — the most common critical finding in AI-generated apps
+grep -rE "NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)" .
+grep -rE "(sk_live_|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)" . --include="*.ts" --include="*.js" --include="*.py" --include="*.env*"
+
+# Same patterns against the built bundle — this is where they become public
+grep -rE "(sk_live_|AKIA[0-9A-Z]{16}|service_role)" dist/ .next/ build/ 2>/dev/null
+
+# SQL built by string interpolation
+grep -rEn "(execute|query|raw)\(.*(f\"|f'|\$\{|\+\s*req\.|%\s*\(|\.format\()" .
+
+# Unsafe deserialization and eval-family sinks
+grep -rEn "\b(eval|exec)\(|new Function\(|pickle\.loads|yaml\.load\(" .
+
+# JWT verification disabled
+grep -rEn "verify_signature\"?\s*:\s*(false|False)|verify\s*=\s*False|algorithms\s*=\s*\[?\s*['\"]?none" .
+
+# Tokens in localStorage (readable by any XSS)
+grep -rn "localStorage.setItem.*[Tt]oken\|localStorage.*jwt" .
+
+# .env tracked by git
+git ls-files | grep -E "\.env($|\.)"
+```
+
+Prefer the Grep tool over shelling out — it handles permissions and paths correctly
+on Windows and returns clickable results.
