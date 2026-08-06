@@ -670,3 +670,76 @@ auto-discovers via GitHub code search and accepts a repo URL at `/tools/submit-p
 
 **mcpmarket.com** — has skills at `/tools/skills` (the nav's `/skills` is a 404). Submit
 link exists at `/submit` but whether skills are submittable there is UNVERIFIED.
+
+---
+
+# Appendix 2: installable marketplaces, and one correction
+
+## Correction to Appendix 1
+
+**`davila7/claude-code-templates` is not a `/plugin marketplace add` target.** The repo
+has no root `.claude-plugin/marketplace.json`; the only such file lives at
+`cli-tool/components/.claude-plugin/marketplace.json` and is malformed as a marketplace
+manifest — its top-level key is `agents`, with no `name` and no `plugins` array.
+`/plugin marketplace add davila7/claude-code-templates` fails. It is a CLI
+(`npx claude-code-templates@latest`) plus a website.
+
+It remains a valid **PR target** for a listing, as described in Appendix 1. Just do not
+expect users to install from it directly. Note also that its "Promote your component"
+link is a paid-ads Google Form, not a listing path.
+
+## Marketplaces users can actually install from
+
+| Marketplace | `/plugin marketplace add <arg>` | Size | Stars | Open? |
+|---|---|---|---|---|
+| anthropics/claude-plugins-community | `anthropics/claude-plugins-community` | 2,298 plugins | official | Yes, via form |
+| wshobson/agents | `wshobson/agents` | 95 plugins, 180 skills | 38,535 | **Yes** |
+| alirezarezvani/claude-skills | `alirezarezvani/claude-skills` | 88 plugins | 23,905 | **Yes** |
+| ananddtyagi/cc-marketplace | `ananddtyagi/cc-marketplace` | 119 plugins | 687 | Off-GitHub form |
+| obra/superpowers-marketplace | `obra/superpowers-marketplace` | 10 plugins | 1,202 | No, personal curation |
+| trailofbits/skills-curated | `trailofbits/skills-curated` | 29 plugins | 478 | No, staff-reviewed only |
+
+**anthropics/claude-plugins-community** takes no PRs — "pull requests opened directly
+against this repo are closed automatically." The repo must be public (closed-source is
+rejected), validated locally with `claude plugin validate ./your-plugin`, then submitted
+through the form. Approved plugins are pinned to a commit SHA and the catalog syncs
+nightly. `claude-plugins-official` has no application process at all.
+
+**wshobson/agents** is the largest open one. Process: open an issue first using a
+template, create `plugins/<name>/.claude-plugin/plugin.json` with skills in `skills/`,
+**add your entry to `.claude-plugin/marketplace.json`**, then run `make generate-all`,
+`make validate`, `make garden`, `make test` and `make smoke-test` before opening a PR
+that references the issue. No `__` in names, no promotional content, and disclose it if
+you maintain a service the plugin wraps. Worth knowing: it ships to six harnesses and
+Codex truncates SKILL.md at 8 KB, which is an argument for keeping the body lean.
+
+**alirezarezvani/claude-skills** requires PRs against `dev` — PRs to `main` are
+auto-closed — and compliance with its `CONVENTIONS.md` and `SKILL-AUTHORING-STANDARD.md`.
+
+Skip **obra/superpowers-marketplace** and **trailofbits/skills-curated**. Both are
+closed by design; Trail of Bits states plainly that the point is not installing plugins
+from repos they have not reviewed.
+
+## Aggregators: nothing to do
+
+These auto-index public GitHub repos, so a public repo gets picked up without any
+submission: claudepluginhub.com (largest, self-described auto-indexed — but its
+`starCount` is a derived popularity metric, not GitHub stars, so ignore its rankings),
+claudemarketplaces.com (auto-crawl, no submit form), skills.sh (resolves `owner/repo`
+on demand, no submission at all), claudeskills.info (daily crawl, optional submit).
+
+skillsdirectory.com is the exception with a real manual submission behind GitHub sign-in.
+
+`claudecodemarketplace.com` is dead (HTTP 404, `DEPLOYMENT_NOT_FOUND`). smithery.ai and
+glama.ai remain MCP-only and have not expanded into skills.
+
+## Revised order
+
+1. `clau.de/plugin-directory-submission` (or `platform.claude.com/plugins/submit` for
+   individual authors) — official, reaches every Claude Code user.
+2. PR to `wshobson/agents`.
+3. PR to `alirezarezvani/claude-skills`, targeting `dev`.
+4. PR to `davila7/claude-code-templates` for the aitmpl.com listing.
+5. Everything else auto-indexes.
+
+All four active steps require the plugin packaging described in Tier 1.
