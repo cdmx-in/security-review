@@ -593,3 +593,80 @@ What the data does show:
 Steps 1 through 8 are prerequisites for everything else and total under two hours.
 Steps 12 through 14 are unverified in their mechanics and must be researched before
 execution.
+
+---
+
+# Appendix: verified directory targets
+
+Star counts pulled from the GitHub API on 2026-08-06. Everything below was read from
+the repo's own CONTRIBUTING or README unless marked UNVERIFIED.
+
+## Ranked for a single open-source skill
+
+1. **platform.claude.com/plugins/submit** — distribution inside the product itself.
+2. **aitmpl.com** (davila7/claude-code-templates) — PR, skills are first-class.
+3. **awesomeskill.ai** — zero effort, auto-indexes public SKILL.md files.
+4. **BehiSecc/awesome-claude-skills** — lowest friction of the awesome lists.
+5. **ComposioHQ** and **VoltAgent** — straightforward PRs.
+6. **hesreallyhim/awesome-claude-code** — hardest gate, only 4 skills listed.
+7. **travisvn/awesome-claude-skills** — needs 10 stars first, and is stale.
+
+## Anthropic's community marketplace — highest value
+
+Catalog is `anthropics/claude-plugins-community`, 2,298 plugins, installed by users via
+`/plugin marketplace add anthropics/claude-plugins-community`.
+
+Submit at `https://platform.claude.com/plugins/submit` (Console; works for individual
+authors). The older `clau.de/plugin-directory-submission` link redirects here.
+
+Process: run `claude plugin validate ./your-plugin` locally — the review pipeline runs
+the same check plus automated safety screening. Approved plugins get pinned to a commit
+SHA, CI bumps the pin on new pushes, and the catalog syncs nightly.
+
+**A skill-only repo qualifies.** Per the docs, a plugin shipping exactly one skill can
+place `SKILL.md` at the plugin root instead of creating a `skills/` directory.
+
+`claude-plugins-official` is curated at Anthropic's sole discretion with no application
+process, and the submission form explicitly does not add plugins to it.
+
+## Awesome lists
+
+| Repo | Stars | Mechanism | Gate |
+|---|---|---|---|
+| ComposioHQ/awesome-claude-skills | 71,942 | PR, hosts the skill itself in a root folder. Default branch is `master` | Real use case, documented, tested |
+| hesreallyhim/awesome-claude-code | 51,776 | **Web issue form only** | 14 days of commits **or** 100 stars |
+| sickn33/agentic-awesome-skills | 44,553 | PR, hosts skills; `npm run validate` | Source-only PR, auto review workflow |
+| VoltAgent/awesome-agent-skills | 29,703 | PR, link only | Description ≤10 words; no brand-new skills |
+| travisvn/awesome-claude-skills | 14,536 | PR | **≥10 stars**, no AI-generated PRs |
+| BehiSecc/awesome-claude-skills | 9,905 | PR or issue | No stated criteria |
+| heilcheng/awesome-agent-skills | 6,063 | PR | SKILL.md under 500 lines |
+
+**hesreallyhim is emphatic about the form:** "Do not open a PR. Just fill out the form",
+and submitting any other way risks a temporary interaction restriction. It is not
+possible to submit via the `gh` CLI. Form:
+`https://github.com/hesreallyhim/awesome-claude-code/issues/new?template=recommend-resource.yml`
+
+**travisvn requires acknowledging the PR was not AI-generated**, and closes PRs without
+comment where the submitter has not. Worth respecting rather than working around.
+
+## Web directories
+
+**aitmpl.com / claudecodetemplates.com** — repo `davila7/claude-code-templates`,
+30,131 stars, 871 entries typed `skill`. Submit by PR touching
+`cli-tool/components/skills/<category>/<name>/`. A workflow auto-labels it, security
+scans run, and a nightly job regenerates the JSON the site renders — so merge, then live
+next day. Note CONTRIBUTING documents agents and commands but never mentions skills;
+mirror the agent pattern.
+
+**awesomeskill.ai** — harvests SKILL.md files from public GitHub repos automatically.
+Verified through its own API, which returns `sourceUrl`, `githubRepo` and `githubStars`.
+No submission needed; a public SKILL.md should get picked up.
+
+**smithery.ai is MCP servers only** and is not a skill target, despite appearing on most
+"where to publish" lists.
+
+**claudepluginhub.com** — UNVERIFIED, blocked by Cloudflare Turnstile. It reportedly
+auto-discovers via GitHub code search and accepts a repo URL at `/tools/submit-plugin`.
+
+**mcpmarket.com** — has skills at `/tools/skills` (the nav's `/skills` is a 404). Submit
+link exists at `/submit` but whether skills are submittable there is UNVERIFIED.
