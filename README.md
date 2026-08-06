@@ -58,7 +58,16 @@ working. It is also why plain SAST does not catch them.
 
 ## Install
 
-Clone, then link or copy the skill directory into your Claude Code skills folder.
+**As a plugin (recommended):**
+
+```
+/plugin marketplace add cdmx-in/security-review
+/plugin install security-audit@cdmx-security
+```
+
+Adds ~174 tokens to every session; the body loads only when the skill fires.
+
+**Or clone and install the skill directly**, if you would rather not add a marketplace.
 
 **Windows (PowerShell):**
 
