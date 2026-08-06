@@ -5,7 +5,8 @@ allowed-tools: Read, Grep, Glob, Bash, Write, Edit, Agent, WebSearch, WebFetch, 
 license: MIT
 metadata:
   version: "1.0.0"
-  author: cdmx-in
+  author: Codemax IT Solutions Pvt. Ltd.
+  homepage: https://cdmx.in
 ---
 
 # Security Audit

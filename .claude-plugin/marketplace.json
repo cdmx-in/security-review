@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "description": "Security tooling for Claude Code. Runs real scanners and verifies every finding against source.",
   "owner": {
-    "name": "cdmx-in",
-    "url": "https://github.com/cdmx-in"
+    "name": "Codemax IT Solutions Pvt. Ltd.",
+    "url": "https://cdmx.in"
   },
   "plugins": [
     {
@@ -19,8 +19,8 @@
       "homepage": "https://github.com/cdmx-in/security-review",
       "repository": "https://github.com/cdmx-in/security-review",
       "author": {
-        "name": "cdmx-in",
-        "url": "https://github.com/cdmx-in"
+        "name": "Codemax IT Solutions Pvt. Ltd.",
+        "url": "https://cdmx.in"
       },
       "keywords": [
         "security",

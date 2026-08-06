@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "description": "Runs real security scanners over code, full git history, dependencies, IaC and Supabase/Firebase row-level security, then verifies every finding against source before reporting.",
   "author": {
-    "name": "cdmx-in",
-    "url": "https://github.com/cdmx-in"
+    "name": "Codemax IT Solutions Pvt. Ltd.",
+    "url": "https://cdmx.in"
   },
   "homepage": "https://github.com/cdmx-in/security-review",
   "repository": "https://github.com/cdmx-in/security-review",
