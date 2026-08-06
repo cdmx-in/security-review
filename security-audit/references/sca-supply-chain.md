@@ -61,6 +61,12 @@ reason = "not reachable from our entry points"
 
 Offline: `--offline-vulnerabilities --download-offline-databases`.
 
+**Windows C/C++ caveat.** With git's `core.autocrlf` enabled — the Windows default —
+osv-scanner's C/C++ detection matches on content hashes that CRLF conversion has
+changed, so it **misses vulnerabilities silently**. The same repo scans differently on
+Windows and Linux. Set `* text=auto eol=lf` in `.gitattributes` before scanning C/C++ on
+Windows, or treat the result as unreliable and say so in the coverage section.
+
 ## Trivy
 
 **Version check first.** The Trivy ecosystem was compromised in March 2026
@@ -83,7 +89,13 @@ trivy image myapp:latest
 trivy repo https://github.com/org/repo
 ```
 
-**Trivy exits 0 by default even with findings.** Pass `--exit-code 1` to gate.
+**Trivy exits 0 by default even with findings.** Pass `--exit-code 1` to gate. Note that
+the **secret scanner's exit code is 0 regardless**, so never gate on Trivy alone for
+secrets — that is gitleaks' job. `--exit-code` has also historically been sensitive to
+flag order; confirm it actually fails on a known-bad input rather than assuming.
+
+Scanning is slower than expected mostly because `fs` and `image` run the secret and
+misconfiguration scanners by default. `--scanners vuln` restricts it to dependencies.
 
 `--ignore-unfixed` is usually right for triage: a vulnerability with no available fix
 is a risk decision, not an action item, and mixing the two buries the actionable ones.
@@ -91,8 +103,14 @@ is a risk decision, not an action item, and mixing the two buries the actionable
 Suppression: `.trivyignore` (one ID per line, supports `CVE-2019-14697 exp:2026-01-01`),
 `.trivyignore.yaml` for per-path scoping, or a VEX document via `--vex`.
 
-Two gotchas: SARIF output ignores `--severity` by design and emits everything, and the
+Three gotchas. SARIF output ignores `--severity` by design and emits everything. The
 vulnerability DB is pulled from GHCR, which rate-limits busy CI.
+
+And **if the project contains JARs, pass `--offline-scan`.** Trivy otherwise makes a
+network call to Maven Central per JAR, and when that rate-limits it surfaces as a
+generic `context deadline exceeded`. People spent three years tuning `--timeout` against
+what was actually a 429; the error message was only corrected in 2026. A Java scan that
+mysteriously times out is this, essentially every time.
 
 ## npm / pnpm
 

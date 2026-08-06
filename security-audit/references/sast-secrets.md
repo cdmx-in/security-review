@@ -14,6 +14,43 @@ online are stale. Use what is here.
 - [SAST — gosec (Go)](#sast--gosec-go)
 - [Degraded path: no tools installed](#degraded-path-no-tools-installed)
 
+## Never trust an exit code alone
+
+All three scanners here ship documented silent-failure modes that exit 0 while having
+scanned nothing:
+
+- Semgrep exits 0 on Python parse errors and reports "no findings" (#11443), on an
+  invalid rule where the docs promise 7 (#10319), on a space in `--config` (#7630), and
+  when multicore parallelism silently produces zero findings on high-vCPU hosts with
+  constrained memory (#11606).
+- Bandit ignores `exclude` config entirely when filenames are passed on the command
+  line (#499, #657, #693), so it scans what you told it to skip.
+- Checkov silently ignores unknown check IDs passed to `--check` (#7614), skips
+  Kustomize and Helm charts whose build emits warnings (#7599, #7605), and passes when
+  an external module fails to load (#7314).
+
+**Parse the JSON or SARIF output and assert on the finding count yourself.** An exit
+code of 0 from any of these means "nothing went wrong that I noticed", not "the code is
+clean". In the audit report, a scanner that produced no output at all is a coverage gap,
+not a pass — say so.
+
+## What Semgrep Community Edition actually does
+
+Worth knowing before you present its output as authoritative. Semgrep's own README
+describes CE as *"suitable for ad-hoc use cases with a high tolerance for false
+positives"* and warns it *"will miss many true positives as it can only analyze code
+within the boundaries of a single function or file."*
+
+Cross-file and cross-function taint analysis is a paid feature. So CE will not follow
+user input from a route handler into a helper module — which is precisely the shape of
+most real injection bugs. Treat its findings as leads for your own tracing, and when the
+audit reports "Semgrep found nothing", note the single-file limitation as part of the
+coverage section rather than implying the code is clean.
+
+Note also that the `semgrep-rules` repository is licensed `NOASSERTION` for internal use
+only, separately from the LGPL-2.1 engine. That matters if anyone plans to redistribute
+rules. Opengrep is an LGPL-2.1 fork created in response.
+
 ## Install
 
 Windows first, since that is where this usually runs.
@@ -60,9 +97,22 @@ gitleaks git --pre-commit --staged --redact -v
 Exit codes: `0` clean, `1` leaks found or error, `126` unknown flag. Override the
 findings exit code with `--exit-code N`.
 
+**A custom `.gitleaks.toml` replaces the entire default ruleset** unless it begins with:
+
+```toml
+[extend]
+useDefault = true
+```
+
+Without that line, adding one custom rule silently deletes every built-in detector, and
+the scan comes back clean because it is looking for almost nothing. Check for this
+before trusting a quiet gitleaks result on a repo that has its own config.
+
 Suppression: `.gitleaksignore` at the repo root holding report `Fingerprint` values,
-or a `.gitleaks.toml` with regex/path/stopword allowlists. Baseline workflow for an
-existing repo drowning in findings:
+or a `.gitleaks.toml` with regex/path/stopword allowlists. Write ignore entries
+**without the commit SHA** (`path/to/file.txt:generic-api-key:5`) — fingerprints
+containing a SHA are invalidated by squash-merge, so suppressed findings resurrect on
+the main branch. Baseline workflow for an existing repo drowning in findings:
 
 ```bash
 gitleaks git --report-path baseline.json .
@@ -105,6 +155,38 @@ Two gotchas: it clones local repos to a temp directory before scanning unless yo
 Do not scan with `--results=verified` alone during an audit. A revoked-but-real
 historical secret still tells you a credential leaked and was never rotated properly.
 Use `verified,unknown`.
+
+## What the secret scanners actually score
+
+Measured on SecretBench (818 public repos, 97,479 labelled candidates, 15,084 real
+secrets). These numbers should shape how you present findings:
+
+| Tool | Precision | Recall |
+|---|---|---|
+| gitleaks | 46% | 88% |
+| TruffleHog (unverified mode) | 6% | 52% |
+| GitHub secret scanning | 75% | 6% |
+
+So roughly **half of gitleaks findings are false**, and in unverified mode about
+**94% of TruffleHog findings are**. That is not a reason to skip them — gitleaks has the
+best recall of any tool tested, which is exactly what you want for an audit. It is a
+reason never to paste raw scanner output into a report as though each line were a
+finding. Triage every hit.
+
+The paper's own conclusion is that no single tool suffices, which is why both are here:
+gitleaks for recall, TruffleHog verification for precision.
+
+Three operational traps:
+
+- **In GitHub Actions, `fetch-depth: 0` is mandatory.** The default shallow clone means
+  history-scanning tools scan exactly one commit while appearing to succeed.
+- **`.gitleaksignore` fingerprints are not portable.** They embed the OS path separator,
+  so an ignore file written on Windows silently fails in Linux CI. They are also
+  invalidated by squash-merges. Prefer path and rule allowlists in `.gitleaks.toml`,
+  which survive both.
+- **TruffleHog verification makes outbound authentication attempts** to third-party APIs
+  using the credentials it finds. That is what makes it accurate, and it is also real
+  egress that may need sign-off in a regulated environment. Say so before enabling it.
 
 ## Secret triage
 

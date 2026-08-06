@@ -163,6 +163,28 @@ Report the inventory as a short list. Then:
   `$TMP/security-audit/` (PowerShell `$env:TEMP\security-audit\`) and write all JSON and
   SARIF there. Delete it at the end of Phase 9.
 
+**Prove the scanner works before trusting a clean result.** Every tool here has a
+documented mode where it scans nothing and exits 0: Semgrep on a parse error or a
+misconfigured `--config`, Bandit when filenames are passed and its excludes are dropped,
+ZAP when authentication silently fails so it only ever sees the login page, TruffleHog
+under a shallow clone where no history exists to scan, osv-scanner on Windows where
+`core.autocrlf` changes content hashes and C/C++ vulnerabilities disappear.
+
+So plant a canary. Write one obviously-vulnerable file to the temp directory and confirm
+the scanner flags it:
+
+```python
+# $TMP/security-audit/canary.py
+import subprocess
+password = "hunter2sekrit"
+subprocess.call("ls " + input(), shell=True)
+```
+
+If a scanner reports nothing on that, it is broken or misconfigured, and its silence on
+the real codebase means nothing. **A clean scan from an unverified tool is the worst
+outcome this skill can produce** — it is the one result a user will act on by shipping.
+Record in the report which scanners were canary-verified.
+
 ## Phase 2 — Secrets, across full git history
 
 This runs first because it is the highest-yield phase and its findings are already
