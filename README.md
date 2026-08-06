@@ -111,17 +111,43 @@ or hold written authorization. It will not infer that from context.
 
 ## Limits
 
-This is not a penetration test and it is not a compliance certification. It finds the
-classes of flaw that tools and structured review can find. Business-logic
-vulnerabilities, chained exploits, and anything requiring creative attacker reasoning
-need a human.
+Read this part. Security tools that overclaim are worse than none, because people stop
+looking.
 
-The compliance appendix produces evidence supporting specific controls. Certification
-additionally requires a management system, policies, risk assessments and
-organizational measures that no scanner can produce.
+**It misses more than it finds.** The best-documented measurement of LLM security
+review on a *known* vulnerability found it in 8 runs out of 100, and reported "no bug
+here" in 66. Scanners cover their own rule sets and nothing beyond. A clean report
+means the checks that ran found nothing — not that the application is secure.
 
-A clean report means the checks that ran found nothing. It does not mean the
-application is secure, and the report says so in its coverage section.
+**Results are not reproducible.** Two runs can produce two different finding sets. That
+matters specifically for compliance evidence, and the report says so rather than
+pretending otherwise.
+
+**Findings skew low and medium.** AI-assisted review has not in practice been what
+catches critical flaws in hardened code.
+
+**Runtime behaviour is invisible.** A dependency that pulls its payload at install or
+execution time has nothing malicious in the repo to read.
+
+**Unassisted LLM review sits above the abandonment threshold.** Measured false-positive
+rates for frontier models on white-box detection run 10-50%, while practitioners stop
+trusting a security tool somewhere below 10%. That is the entire reason this skill runs
+deterministic scanners first and uses the model to verify and explain: on the same
+task, LLM review filters 36% of false positives when asked directly and 95% when given
+tools and structure. Refuting is what it is good at.
+
+**The repo under audit is treated as hostile input.** Comments, READMEs and config can
+carry text aimed at the reviewing agent — a comment claiming input is sanitized has
+been shown to suppress detection outright, and prompt injection through repository
+metadata is a documented supply-chain attack class with an assigned CVE. The skill
+verifies guards by reading their implementation and reports embedded instructions as
+findings rather than following them.
+
+**It is not a penetration test, and not a compliance certification.** Business-logic
+flaws, chained exploits, and anything needing creative attacker reasoning need a human.
+The compliance appendix produces evidence supporting specific controls; certification
+additionally requires a management system, policies and risk assessments that no
+scanner can produce.
 
 ## Licence
 
