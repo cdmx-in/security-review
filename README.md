@@ -85,8 +85,9 @@ Restart Claude Code after installing a skill for the first time.
 
 ```
 /security-audit                    full static audit
-/security-audit --quick            secrets and critical SAST, about two minutes
+/security-audit --quick            secrets and SAST, working tree only
 /security-audit --secrets          full git history only
+/security-audit --code             SAST only
 /security-audit --deps             dependencies and supply chain
 /security-audit --config           IaC, containers, BaaS, headers
 /security-audit --llm              OWASP LLM Top 10

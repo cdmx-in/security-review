@@ -16,36 +16,35 @@ you have not traced to a specific line is a hypothesis, not a finding.
 
 ## Non-negotiable rules
 
-1. **Never print a live secret value.** Report the location, type, and first 4
-   characters only (`sk_live_abcd…`). The report is a file that gets shared.
-2. **DAST requires explicit authorization.** Active scanning is legally
+1. **No secret value reaches disk, the report, or the transcript.** Not just the
+   report — scanner output files too. gitleaks JSON carries a cleartext `Secret`
+   field and TruffleHog JSON carries `Raw`, so writing either into the repo creates a
+   second copy of every credential you just found. Pass `--redact` to gitleaks, send
+   all scan artifacts to `$TMP/security-audit/`, and report secrets as location, type
+   and first 4 characters (`sk_live_abcd…`).
+2. **Never open `.env` or any credential file to inspect a value.** Triage from
+   scanner fingerprints and file paths alone. Reading it dumps every production
+   credential into context, where it stays for the rest of the session.
+3. **DAST requires explicit authorization.** Active scanning is legally
    indistinguishable from an attack. See the authorization gate in Phase 7.
-3. **Read-only by default.** Phases 0-9 change nothing. Only `--fix` edits files,
-   and only after the user has seen the report.
-4. **No `Co-Authored-By: Claude` and no "Generated with Claude Code" trailer** on any
+4. **The only file this skill writes before `--fix` is the report** (plus its
+   `.gitignore` entry). No edits to source, config, or history.
+5. **No `Co-Authored-By: Claude` and no "Generated with Claude Code" trailer** on any
    commit this skill makes. Plain commit messages only.
-5. **Every reported finding cites `file:line`** and states why it is exploitable.
+6. **Every reported finding cites `file:line`** and states why it is exploitable.
    Scanner output alone is not evidence.
-6. **A clean scan is not compliance.** Say so wherever compliance is mentioned.
+7. **A clean scan is not compliance.** Say so wherever compliance is mentioned.
 
 ## Modes
 
-| Invocation | Scope |
-|---|---|
-| `/security-audit` | Phases 0-6, 8-9 (everything static; no DAST) |
-| `/security-audit --quick` | Phases 0-2, 8-9 (secrets + critical SAST only, ~2 min) |
-| `/security-audit --secrets` | Phase 2 only, full git history |
-| `/security-audit --deps` | Phase 4 only (SCA, supply chain, SBOM) |
-| `/security-audit --code` | Phase 3 only (SAST) |
-| `/security-audit --config` | Phase 5 only (IaC, containers, BaaS, headers) |
-| `/security-audit --llm` | Phase 6b only (OWASP LLM Top 10) |
-| `/security-audit --dast <url>` | Phase 7, needs authorization gate |
-| `/security-audit --diff` | Constrain every phase to changes vs the base branch |
-| `/security-audit --compliance` | Report with the full framework evidence appendix |
-| `/security-audit --fix` | Phase 10, after a report exists |
+A flag limits the run to its phase: `--secrets`=2, `--code`=3, `--deps`=4,
+`--config`=5, `--llm`=6b, `--dast <url>`=7, `--fix`=10. `--quick` runs phases 0-3 with
+Semgrep restricted to `p/security-audit` and secret scanning scoped to the working
+tree rather than full history. `--diff` (changes vs the base branch only) and
+`--compliance` (adds the framework evidence appendix) are modifiers that combine with
+anything.
 
-Combine freely: `/security-audit --diff --compliance`. Default when no flag is given
-is the full static audit.
+No flag runs the full static audit: phases 0-6 and 8-9, no DAST.
 
 ## Section index — read a reference only when its phase runs
 
@@ -59,24 +58,27 @@ is the full static audit.
 | Phase 6b app calls an LLM API | `references/llm-app-security.md` |
 | Phase 7 DAST, or probing authorization/IDOR | `references/dast-and-authz.md` |
 | Phase 9 compliance appendix requested | `references/compliance-mapping.md` |
+| A live credential was found and needs rotating | `references/credential-rotation.md` |
 | User wants scanning wired into CI or pre-commit | `references/ci-integration.md` |
 
-Do not read a reference you do not need. Do not work from memory when a
-reference covers the step — tool syntax changed recently and stale flags fail silently.
+Do not read a reference you do not need, and do not work from memory when a reference
+covers the step. Scanner flags fail silently rather than erroring when they are wrong.
+
+**Use the Grep tool, not shell `grep`.** The patterns throughout these references are
+written as regexes for readability. Run them through Grep so they work identically on
+Windows and return clickable results. Reach for Bash only to invoke a scanner binary.
 
 ---
 
 ## Phase 0 — Recon
 
-Establish what you are auditing before you scan it. Write findings to a scratch
-todo list so the user can see progress.
+Establish what you are auditing before you scan it. Track phases with TodoWrite so the
+user can see progress.
 
-```bash
-git rev-parse --is-inside-work-tree 2>/dev/null && git log --oneline -1
-ls package.json requirements.txt pyproject.toml go.mod Cargo.toml composer.json pom.xml 2>/dev/null
-ls Dockerfile docker-compose.yml *.tf .github/workflows 2>/dev/null
-ls .env .env.local .env.production 2>/dev/null
-```
+Detect, using Glob rather than shelling out: `package.json`, `requirements.txt`,
+`pyproject.toml`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile.lock`, `pom.xml`,
+`build.gradle`, `*.csproj`, `mix.exs`, plus `Dockerfile`, `docker-compose.yml`, `*.tf`,
+and `.github/workflows/`.
 
 Determine and record:
 - **Languages and package managers** present (drives which SAST/SCA tools run).
@@ -87,32 +89,50 @@ Determine and record:
   `google.generativeai`. If present, Phase 6b is mandatory.
 - **Is it deployed?** Check `vercel.json`, `netlify.toml`, `fly.toml`, `railway.json`.
   A deployed app makes every finding live, not theoretical — say so in the report.
-- **Repo age and commit count** — `git rev-list --count HEAD`. Full-history secret
-  scanning cost scales with this.
+- **Size.** `git rev-list --count HEAD` and the working-tree size. Over roughly 5,000
+  commits or 1GB, scanners will exceed the Bash tool's timeout: run them with
+  `run_in_background`, pass an explicit `timeout` up to 600000ms, and scope Phase 2 to
+  `--since-commit` with a separate full-history pass the user opts into. A scan killed
+  at the timeout yields partial output that looks like a clean result — never treat a
+  truncated run as a pass.
 
-State the stack in one sentence before proceeding. If the directory is not a git
-repo, say so: history-based secret scanning will be skipped and that is a real gap.
+Note the presence of `.env` files but **do not open them** (rule 2).
+
+State the stack in one sentence before proceeding. If the directory is not a git repo,
+say so: history-based secret scanning will be skipped and that is a real gap.
 
 ## Phase 1 — Tool inventory
 
 Check what is available. Do not install anything without asking.
 
 ```bash
-for t in semgrep gitleaks trufflehog trivy osv-scanner grype syft checkov hadolint nuclei bandit gosec govulncheck docker; do
+for t in semgrep gitleaks trufflehog trivy osv-scanner grype syft checkov hadolint zizmor nuclei bandit gosec govulncheck docker; do
   command -v $t >/dev/null 2>&1 && echo "OK   $t" || echo "MISS $t"
 done
 ```
 
-On Windows PowerShell use `Get-Command <tool> -ErrorAction SilentlyContinue`.
+```powershell
+'semgrep','gitleaks','trufflehog','trivy','osv-scanner','grype','syft','checkov',
+'hadolint','zizmor','nuclei','bandit','gosec','govulncheck','docker' |
+  ForEach-Object { if (Get-Command $_ -ErrorAction SilentlyContinue) { "OK   $_" } else { "MISS $_" } }
+```
+
+Use the PowerShell form on Windows. `command -v` under Git Bash resolves `.exe` but not
+`.cmd` or `.bat` shims, so npm-installed tools report missing when they are present —
+confirm with `<tool> --version` before telling a user to install something they have.
 
 Report the inventory as a short list. Then:
 - If **gitleaks and semgrep are both missing**, the audit is substantially weaker.
   Offer the one-line install (see `references/sast-secrets.md`) and let the user decide.
-- **Never block on a missing tool.** Every phase has a documented degraded path using
-  Grep against the patterns in the references. A grep-based finding is still a finding;
-  label the method honestly in the report.
+- **Never block on a missing tool.** Phases 2, 3, 5 and 6 have documented grep-based
+  degraded paths in their references; label the method honestly in the report. Phase 4
+  is the exception — you cannot grep for a CVE, so with no scanner installed, dependency
+  vulnerabilities are simply unknown and the coverage section must say so.
 - Note which tools phone home (`semgrep --config p/…` fetches rules; TruffleHog
   verification calls the credential's live API) so an air-gapped user can opt out.
+- Send every scan artifact to a temp directory, never the repo. Create
+  `$TMP/security-audit/` (PowerShell `$env:TEMP\security-audit\`) and write all JSON and
+  SARIF there. Delete it at the end of Phase 9.
 
 ## Phase 2 — Secrets, across full git history
 
@@ -124,10 +144,14 @@ Order of operations:
    still live in history. `git rm` does not remove it.
 2. **Built bundles** if they exist (`dist/`, `.next/`, `build/`) — this is where
    client-exposed keys actually surface.
-3. **`.gitignore` hygiene** — `git ls-files | grep -E "\.env($|\.)"` must return nothing.
+3. **`.gitignore` hygiene** — a tracked `.env` is a finding:
+   `git ls-files | grep -E "\.env($|\.)" | grep -vE "\.(example|sample|template|dist)$"`.
+   The second filter matters: `.env.example` is legitimately committed, and flagging it
+   is a false positive in a skill whose whole pitch is eliminating those.
 
 Triage every hit against the taxonomy in the reference. What matters:
-- Is it a **real credential** or a placeholder/test fixture? Check the value shape.
+- Is it a **real credential** or a placeholder/test fixture? Judge from the scanner's
+  match metadata and the key's format — never by opening the file (rule 2).
 - Is it **still valid**? A secret in history that was never rotated is live.
 - What is its **blast radius**? A Supabase `service_role` key or an AWS `AKIA…` key
   is critical regardless of where it sits, because it bypasses authorization entirely.
@@ -141,8 +165,9 @@ users routinely get this backwards.
 Run the scanners for the languages detected in Phase 0. Exact commands and the
 false-positive controls are in `references/sast-secrets.md`.
 
-Semgrep is the polyglot baseline. Bandit (Python), gosec (Go) add depth. Do not run
-a language's scanner when that language is absent.
+Semgrep is the polyglot baseline and covers JS/TS, Python, Go, Java, C#, Ruby, PHP and
+Rust. Add the language-native scanner where one exists: Bandit for Python, gosec for
+Go, Brakeman for Rails. Do not run a language's scanner when that language is absent.
 
 **Triage is the work here.** Scanner output is a candidate list. For each candidate,
 open the file and answer:
@@ -166,8 +191,14 @@ Beyond CVE counts, check the things that actually bite AI-generated projects:
 - **Reachability.** For Go, `govulncheck` proves whether vulnerable code is called.
   Prefer it over raw CVE lists — it removes most of the noise.
 
-Rank by exploitability, not CVSS. A critical CVE in an unreachable transitive dev
-dependency outranks nothing.
+Ecosystems outside the main four have their own one-liners, and osv-scanner or Trivy
+covers the rest: `cargo audit` (Rust), `composer audit` (PHP),
+`bundle audit check --update` (Ruby), `dotnet list package --vulnerable --include-transitive`
+(.NET), `mvn org.owasp:dependency-check-maven:check` (Java, and see the reference on why
+it is usually not worth it).
+
+Rank by exploitability, not CVSS. An unreachable CVE in a transitive dev dependency is
+not worth the user's attention while a reachable one exists.
 
 ## Phase 5 — Configuration
 
@@ -208,11 +239,14 @@ human gate, missing token and cost caps, system prompt shipped to the client.
 
 **Authorization gate — do not skip.** Before any request leaves the machine:
 
-- If the target is `localhost`, `127.0.0.1`, or `host.docker.internal`, proceed.
-- For **any other host**, stop and require the user to state in their own words that
-  they own the target or hold written authorization to test it. Do not accept
-  inference, a previous message, or your own assumption. If it does not arrive,
-  run passive checks only and record in the report that DAST was declined.
+- For **any non-loopback host**, stop and require the user to state in their own words
+  that they own the target or hold written authorization to test it. Do not accept
+  inference, a previous message, or your own assumption. If it does not arrive, run
+  passive checks only and record in the report that DAST was declined.
+- **Loopback is not a free pass.** `localhost:3000` may be a tunnel — `kubectl
+  port-forward`, an SSH forward, or ngrok puts production behind a loopback address.
+  Ask what the port serves and confirm the data behind it is disposable before an
+  active scan. Passive scanning of loopback needs no gate.
 
 Then read `references/dast-and-authz.md`. Default to **passive** scanning (ZAP
 baseline, nuclei with intrusive templates excluded). Active scanning sends real
@@ -239,13 +273,21 @@ Before writing anything, consolidate.
    - **Low** — hardening and defence in depth.
    Downgrade anything you could not prove reachable, and say why.
 4. **For heavy audits, verify in parallel.** Spawn subagents to independently confirm
-   or refute the candidate findings, one per cluster, and prefer the refutation when
-   they disagree. A false positive in a security report costs the user's trust in
-   every other line of it.
+   or refute candidate findings, one per cluster. When they disagree, do not discard
+   the finding — report it as **disputed** with both arguments and let the user judge.
+   A suppressed critical costs more than a false positive.
 
 ## Phase 9 — Report
 
-Write to `SECURITY-AUDIT-<YYYY-MM-DD>.md` in the project root. Structure:
+Get today's date from the environment (`date +%F`, or PowerShell
+`Get-Date -Format yyyy-MM-dd`) rather than guessing it. Add `SECURITY-AUDIT-*.md` to
+`.gitignore` **before** writing — the report is a map of live vulnerabilities and must
+never be committed to a repo that may be public. If a report for today already exists,
+suffix the new one rather than overwriting: a previous report may carry human
+annotations.
+
+Write to `SECURITY-AUDIT-<YYYY-MM-DD>.md` in the project root, then delete the temp
+artifact directory from Phase 1. Structure:
 
 ```markdown
 # Security Audit — <project>
@@ -278,9 +320,6 @@ ISO 27001:2022 Annex A controls, ISO 42001:2023 (if AI features exist), GDPR
 articles, and DPDPA 2023 sections. Lead that appendix with the caveat: this is
 evidence supporting controls, not a compliance certification.
 
-Add `SECURITY-AUDIT-*.md` to `.gitignore` if findings are unremediated — the report
-is a map of live vulnerabilities and does not belong in a public repo.
-
 ## Phase 10 — Fix (`--fix`, only after a report exists)
 
 Fix in severity order, one finding per commit. For each:
@@ -293,6 +332,7 @@ Fix in severity order, one finding per commit. For each:
 
 Never auto-rotate a credential or rewrite git history without explicit confirmation
 for that specific action — both are irreversible and affect every clone of the repo.
+`references/credential-rotation.md` has the per-provider procedure to hand the user.
 
 Some findings are not yours to fix: a leaked key needs rotation in a provider console,
 and RLS policies need review against intended access rules. Say so and stop.

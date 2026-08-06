@@ -38,8 +38,9 @@ government-ID selfies plus roughly 1.1M private messages, from an unsecured Fire
 Storage bucket. **CVE-2025-48757** (CVSS 9.3) covered RLS misconfiguration across 170+
 Lovable apps; one exposed 18,697 student records to anyone holding the public key.
 
-Detection and fixes are in `baas-supabase-firebase.md`. If the app uses Supabase or
-Firebase, run that reference — this single check outweighs most of the rest of an audit.
+Phase 5 already routes this to the BaaS reference when Supabase or Firebase is present.
+Do not open it from here; confirm Phase 5 ran it, because this single check outweighs
+most of the rest of an audit.
 
 ## 2. Secrets in client bundles — CRITICAL
 
@@ -105,8 +106,8 @@ grep -rEn "\.(get|post|put|patch|delete)\(|@(app|router)\.(get|post|put|delete)|
 grep -rEn "findUnique|findFirst|\.objects\.get\(|SELECT .* WHERE id" .
 ```
 
-Dynamic confirmation is in `dast-and-authz.md`, and it is the fastest way to turn a
-suspicion into a proven finding.
+Phase 7 covers dynamic confirmation, which is the fastest way to turn a suspicion here
+into a proven finding. Note the candidate routes now and carry them into that phase.
 
 Fix: default-deny at a middleware choke point, assert a specific permission, and scope
 every object lookup to the authenticated principal at the data-access layer.
@@ -144,7 +145,7 @@ Why it happens: agents write `.env` files containing real values and do not reli
 add them to `.gitignore`; `git add .` sweeps them in. Because git is append-only,
 deleting the file later changes nothing.
 
-Detection, triage and the rotate-then-scrub order are in `sast-secrets.md`.
+Phase 2 covers detection, triage and the rotate-then-scrub order.
 
 ## 6. Permissive CORS — MEDIUM-HIGH
 
@@ -230,7 +231,7 @@ Fix: parameterised statements or ORM query builders, with no exceptions.
 ## 10. Prompt injection — HIGH in any LLM app
 
 OWASP LLM01:2025, the top LLM risk. Vibe-coded apps are usually AI apps, which makes
-this near-universal in this population. Full treatment in `llm-app-security.md`.
+this near-universal in this population. Phase 6b gives it full treatment.
 
 Documented: GitHub Copilot **CVE-2025-53773** (CVSS 9.6), indirect prompt injection
 leading to remote code execution. **PocketOS** — an over-privileged agent dropped the
@@ -240,8 +241,8 @@ with no confirmation gate appeared in 16% of audited apps.
 ## 11. Hallucinated dependencies — MEDIUM
 
 19.7% of AI-generated samples reference a package that does not exist, and the same
-fake names recur consistently enough for attackers to pre-register them. Detection is
-in `sca-supply-chain.md`.
+fake names recur consistently enough for attackers to pre-register them. Phase 4
+covers detection.
 
 ---
 

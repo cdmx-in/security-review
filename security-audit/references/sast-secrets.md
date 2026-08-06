@@ -20,7 +20,7 @@ Windows first, since that is where this usually runs.
 
 ```powershell
 winget install Gitleaks.Gitleaks      # or: scoop install gitleaks
-pip install semgrep                    # native Windows since the Summer 2025 release; no WSL needed
+pip install semgrep                    # runs natively on Windows now; no WSL needed
 pip install "bandit[sarif,toml]"       # sarif extra is required for -f sarif
 scoop install trufflehog               # no winget package; or grab the release binary
 go install github.com/securego/gosec/v2/cmd/gosec@latest
@@ -206,13 +206,17 @@ report with `-track-suppressions`. Per-path rules:
 Grep still finds the high-frequency classes. Label these as pattern-matched, not
 scanner-verified, and verify each by reading the code.
 
+**Use the Grep tool with `output_mode: "files_with_matches"` for the secret patterns
+below.** Content mode prints the whole matching line, which puts the complete
+credential into context and the transcript — exactly what rule 1 forbids. Get the file
+list first, then read only enough to classify the key type.
+
 ```bash
 # Client-exposed secrets — the most common critical finding in AI-generated apps
-grep -rE "NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)" .
-grep -rE "(sk_live_|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)" . --include="*.ts" --include="*.js" --include="*.py" --include="*.env*"
+NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)
+(sk_live_|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)
 
-# Same patterns against the built bundle — this is where they become public
-grep -rE "(sk_live_|AKIA[0-9A-Z]{16}|service_role)" dist/ .next/ build/ 2>/dev/null
+# Run the same patterns against dist/, .next/ and build/ — this is where they become public
 
 # SQL built by string interpolation
 grep -rEn "(execute|query|raw)\(.*(f\"|f'|\$\{|\+\s*req\.|%\s*\(|\.format\()" .

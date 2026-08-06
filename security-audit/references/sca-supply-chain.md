@@ -113,15 +113,10 @@ notoriously noisy on dev-only advisories and trains people to ignore it.
 `npm audit signatures` is cheap and catches tampering that a CVE scan cannot. Run it.
 
 npm has no native ignore list — force patched versions through `overrides` in
-`package.json`. pnpm v11 moved suppression to `pnpm-workspace.yaml` and accepts GHSA
-IDs only:
-
-```yaml
-audit:
-  level: high
-  ignore:
-    - GHSA-42xw-2xvc-qx8m
-```
+`package.json`. pnpm's suppression key has moved between major versions; check
+`pnpm audit --help` and the current docs before writing one rather than copying a
+snippet, since a misplaced key is silently ignored and you will believe findings are
+suppressed when they are not.
 
 ## pip-audit (Python)
 
@@ -182,9 +177,14 @@ gets suggested to many developers, so squatting it is reliable.
 Check every dependency that looks unfamiliar:
 
 ```bash
-npm view <package> time.created downloads
+npm view <package> time.created maintainers
+curl -s https://api.npmjs.org/downloads/point/last-month/<package>
 pip index versions <package>
 ```
+
+Download counts are not in the registry packument, so `npm view <pkg> downloads`
+returns nothing. Use the downloads API endpoint above — a package with near-zero
+monthly downloads that your code imports is the signal.
 
 Flag any dependency that: does not resolve upstream, was first published within days
 of appearing in this repo, has negligible download history, or is a near-miss of a
