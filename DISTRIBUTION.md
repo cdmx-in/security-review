@@ -1,0 +1,595 @@
+# Distribution checklist
+
+Ordered by effort-to-impact. Cheapest and highest impact first.
+
+Verification status is marked inline. `VERIFIED` means I read it on the source page or
+parsed the actual file. `UNVERIFIED` means I did not confirm it and it must be checked
+before acting on it.
+
+---
+
+## Current repo state (VERIFIED via `gh api repos/cdmx-in/security-review`)
+
+```json
+{"description": null, "topics": [], "homepage": null,
+ "stars": 0, "created": "2026-08-05T18:29:07Z", "license": "MIT"}
+```
+
+The repo has no description, no topics, and no homepage. It does not appear in GitHub
+search results for any relevant query (VERIFIED: searched `claude code security audit`,
+`topic:claude-code security`, and `cdmx-in`, it ranks nowhere in the top results).
+
+Two other facts that shape everything below:
+
+1. The repo is named `security-review`. Claude Code ships a built-in `/security-review`
+   command (VERIFIED, the README acknowledges this). Every search for "claude code
+   security review" resolves to Anthropic's own docs and the built-in feature, not to
+   this repo. The skill inside is named `security-audit`, so repo name and product name
+   already disagree.
+2. `oa.yaml` (2.8 MB) sits untracked in the working tree and is not in `.gitignore`.
+   If a plugin `source` points at the repo root it gets copied into every user's plugin
+   cache. Delete it or ignore it before publishing.
+
+---
+
+## Tier 0: minutes, largest single gain
+
+### 0.1 Set the GitHub description and topics
+
+Topic sizes measured with the GitHub search API (VERIFIED, `total_count` per topic):
+
+```
+claude-code           56255
+agent-skills          13733
+claude-skills          6502
+devsecops              5529
+claude-code-plugin     4887
+claude-skill           4225
+owasp                  2828
+security-audit         2351
+claude-code-skill      2118
+claude-plugin          1643
+appsec                 1605
+claude-code-skills     1383
+sast                   1203
+```
+
+GitHub allows 20 topics. Set these:
+
+```bash
+gh repo edit cdmx-in/security-review \
+  --description "Claude Code skill that runs a real security audit: Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, Checkov, ZAP. Verified findings, one OWASP-tagged report." \
+  --add-topic claude-code \
+  --add-topic claude-skills \
+  --add-topic claude-code-skill \
+  --add-topic claude-skill \
+  --add-topic agent-skills \
+  --add-topic claude-code-plugin \
+  --add-topic security-audit \
+  --add-topic sast \
+  --add-topic sca \
+  --add-topic appsec \
+  --add-topic devsecops \
+  --add-topic owasp \
+  --add-topic semgrep \
+  --add-topic gitleaks \
+  --add-topic secret-scanning \
+  --add-topic vulnerability-scanner
+```
+
+A null description means GitHub search has almost no text to match on beyond the README.
+This is the single cheapest fix in this document.
+
+### 0.2 Decide the name collision
+
+`security-review` competes directly with a built-in Claude Code command name. Options,
+in order of preference:
+
+1. Rename the repo to `security-audit` or `claude-security-audit`. GitHub issues a
+   permanent redirect from the old path, so existing clone URLs keep working
+   (UNVERIFIED for this specific repo, but this is standard GitHub rename behaviour).
+   This aligns repo name, skill name, and invocation.
+2. Keep the repo name and rely on topics plus description. Weaker.
+
+Competitors already occupy the obvious names (VERIFIED via GitHub search):
+
+```
+6464 stars  trailofbits/skills            Trail of Bits Claude Code skills for security research
+2083 stars  0xSteph/pentest-ai-agents     offensive security research assistant
+ 405 stars  aiskillstore/marketplace      Security-audited skills for Claude, Codex & Claude Code
+ 293 stars  HarmonicSecurity/claudit-sec  Security audit tool for Claude Desktop and Claude Code
+ 275 stars  PlamenTSV/plamen              Autonomous Web3 security audit agent
+   0 stars  velimattiv/claude-security-audit  polyglot multi-phase security audit skill
+```
+
+`velimattiv/claude-security-audit` is the closest positional competitor: same scanner
+bundle, same OWASP tagging, 0 stars, 12 topics set, no marketplace file, no demo media
+(VERIFIED by fetching the repo). It is not winning yet. The category is open.
+
+---
+
+## Tier 1: one hour, unlocks every distribution channel below
+
+Nothing else in this document works until the repo is installable as a plugin. The
+marketplace submission forms, the community catalog, and every aggregator site key off
+`.claude-plugin/marketplace.json`.
+
+### 1.1 The marketplace.json schema
+
+Required fields, from the official docs at
+`https://code.claude.com/docs/en/plugin-marketplaces` (VERIFIED):
+
+| Field     | Type   | Notes |
+|-----------|--------|-------|
+| `name`    | string | Marketplace identifier, kebab-case, no spaces. Public facing. One marketplace per name per user. |
+| `owner`   | object | `name` required. `email` and `url` optional. |
+| `plugins` | array  | Each entry requires `name` and `source`. |
+
+Optional marketplace fields (VERIFIED from the same page): `$schema`, `description`,
+`version`, `metadata.pluginRoot`, `allowCrossMarketplaceDependenciesOn`, `renames`.
+
+Required per plugin entry: `name`, `source`. Optional per entry: `displayName`,
+`description`, `version`, `author`, `homepage`, `repository`, `license`, `keywords`,
+`metadata`, `category`, `tags`, `strict`, `relevance`, `defaultEnabled`, plus the
+component path fields `skills`, `commands`, `agents`, `hooks`, `mcpServers`, `lspServers`.
+
+Source types (VERIFIED): relative path string starting with `./`, or an object with
+`source` set to `github` (`repo`, `ref?`, `sha?`), `url` (`url`, `ref?`, `sha?`),
+`git-subdir` (`url`, `path`, `ref?`, `sha?`), or `npm` (`package`, `version?`, `registry?`).
+
+Reserved marketplace names that will be rejected (VERIFIED, quoted from the docs):
+`claude-code-marketplace`, `claude-code-plugins`, `claude-plugins-official`,
+`claude-plugins-community`, `claude-community`, `anthropic-marketplace`,
+`anthropic-plugins`, `agent-skills`, `anthropic-agent-skills`, `knowledge-work-plugins`,
+`life-sciences`, `claude-for-legal`, `claude-for-financial-services`,
+`financial-services-plugins`, `first-party-plugins`, `healthcare`. Names that impersonate
+official marketplaces are also blocked.
+
+### 1.2 Real working example, quoted verbatim
+
+Fetched from `https://raw.githubusercontent.com/anthropics/skills/main/.claude-plugin/marketplace.json`
+(VERIFIED, this is the live file, truncated after the first plugin entry):
+
+```json
+{
+  "name": "anthropic-agent-skills",
+  "owner": {
+    "name": "Keith Lazuka",
+    "email": "klazuka@anthropic.com"
+  },
+  "metadata": {
+    "description": "Anthropic example skills",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "document-skills",
+      "description": "Collection of document processing suite including Excel, Word, PowerPoint, and PDF capabilities",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/xlsx",
+        "./skills/docx",
+        "./skills/pptx",
+        "./skills/pdf"
+      ]
+    }
+  ]
+}
+```
+
+Second real example, from `https://raw.githubusercontent.com/anthropics/claude-code/main/.claude-plugin/marketplace.json`
+(VERIFIED, truncated):
+
+```json
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "claude-code-plugins",
+  "version": "1.0.0",
+  "description": "Bundled plugins for Claude Code including Agent SDK development tools, PR review toolkit, and commit workflows",
+  "owner": {
+    "name": "Anthropic",
+    "email": "support@anthropic.com"
+  },
+  "plugins": [
+    {
+      "name": "agent-sdk-dev",
+      "description": "Development kit for working with the Claude Agent SDK",
+      "source": "./plugins/agent-sdk-dev",
+      "category": "development"
+    }
+  ]
+}
+```
+
+Note the two differ: the first puts `description` and `version` under `metadata`, the
+second puts them at top level. The docs state both are accepted, with `metadata` kept
+for backward compatibility (VERIFIED).
+
+### 1.3 Concrete file for this repo
+
+Current layout is `security-review/security-audit/SKILL.md` plus
+`security-audit/references/*.md`. `SKILL.md` already sits at the root of the
+`security-audit/` directory, so that directory can serve as the plugin root with zero
+file moves.
+
+Create `.claude-plugin/marketplace.json` at the repo root:
+
+```json
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "cdmx-security",
+  "description": "Security tooling for Claude Code from cdmx.in",
+  "owner": {
+    "name": "cdmx-in",
+    "url": "https://github.com/cdmx-in"
+  },
+  "plugins": [
+    {
+      "name": "security-audit",
+      "source": "./security-audit",
+      "description": "Runs a full security audit using real scanners (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, Checkov, ZAP, nuclei), verifies each finding against source, and produces one severity-ranked report tagged to OWASP Top 10 2025.",
+      "version": "1.0.0",
+      "author": { "name": "cdmx-in" },
+      "homepage": "https://github.com/cdmx-in/security-review",
+      "repository": "https://github.com/cdmx-in/security-review",
+      "license": "MIT",
+      "category": "security",
+      "keywords": ["security", "sast", "sca", "secrets", "owasp", "dast", "compliance"]
+    }
+  ]
+}
+```
+
+Do not use `"source": "./"` here. That would copy the entire repo, including `oa.yaml`,
+into every user's plugin cache.
+
+Also create `security-audit/.claude-plugin/plugin.json`. The docs say the manifest is
+optional when components use default locations, but the community marketplace review
+pipeline runs `claude plugin validate`, so ship it:
+
+```json
+{
+  "name": "security-audit",
+  "description": "Runs a full security audit using real scanners, verifies findings against source, and produces one severity-ranked OWASP-tagged report.",
+  "version": "1.0.0",
+  "author": { "name": "cdmx-in" },
+  "homepage": "https://github.com/cdmx-in/security-review",
+  "license": "MIT"
+}
+```
+
+Warning about `.claude-plugin/` contents (VERIFIED, quoted from the docs): "Don't put
+`commands/`, `agents/`, `skills/`, or `hooks/` inside the `.claude-plugin/` directory.
+Only `plugin.json` goes inside `.claude-plugin/`."
+
+### 1.4 Invocation name caveat
+
+Plugin skills are namespaced as `/plugin-name:skill-name` (VERIFIED). With a plugin named
+`security-audit` containing a skill named `security-audit`, the invocation is most likely
+`/security-audit:security-audit`, which is redundant. The docs also state that a plugin
+shipping exactly one skill can place `SKILL.md` at the plugin root and that Claude Code
+"uses the frontmatter `name` field for the invocation name", which may or may not skip the
+namespace prefix. `UNVERIFIED`: I did not run this. Test locally before publishing:
+
+```bash
+claude --plugin-dir ./security-audit
+# then in session, check /help > Custom commands for the actual name
+```
+
+If it resolves to `/security-audit:security-audit`, rename the marketplace plugin entry
+to something like `cdmx-security` so the invocation reads `/cdmx-security:security-audit`.
+
+### 1.5 Validate
+
+```bash
+claude plugin validate ./security-audit
+```
+
+VERIFIED from the docs: passing prints `✔ Validation passed`, or
+`✔ Validation passed with warnings`. Warnings do not fail validation. Add `--strict` to
+treat warnings as errors. The community marketplace review pipeline runs this same check.
+
+### 1.6 Result
+
+Once merged, this works for anyone:
+
+```
+/plugin marketplace add cdmx-in/security-review
+/plugin install security-audit@cdmx-security
+```
+
+VERIFIED: `owner/repo` shorthand is the documented GitHub form for
+`/plugin marketplace add`, and it requires `.claude-plugin/marketplace.json` at the
+repository root.
+
+Add both lines to the README install section. Keep the existing `install.sh` and
+`install.ps1` for users who want the plain skill without the plugin wrapper.
+
+---
+
+## Tier 2: official Anthropic channels
+
+### 2.1 Community marketplace, `claude-community`
+
+This is the highest-value listing available, and individual developers can submit.
+
+VERIFIED, quoted from `https://code.claude.com/docs/en/plugins`:
+
+> To submit your plugin for community-marketplace review, use one of the in-app forms:
+> claude.ai: claude.ai/admin-settings/directory/submissions/plugins/new
+> Console: platform.claude.com/plugins/submit
+> The claude.ai form requires a Team or Enterprise organization and directory management
+> access; organization Owners have this access by default. Individual authors who aren't
+> part of a Team or Enterprise organization can use the Console form instead.
+
+So the path for an individual is:
+
+```
+https://platform.claude.com/plugins/submit
+```
+
+Requires a Developer, Admin, or Owner role on a Console organization. Sign up free at
+`https://platform.claude.com` (VERIFIED from `https://claude.com/docs/plugins/submit`).
+
+Requirements (VERIFIED): the repo must be public, closed-source plugins are not accepted,
+and `claude plugin validate` must pass. After approval the plugin is pinned to a commit
+SHA in the catalog and CI bumps the pin automatically as you push. You do not resubmit
+for updates. The public catalog syncs nightly, so expect a delay between approval and
+appearance.
+
+Users then install with:
+
+```
+/plugin marketplace add anthropics/claude-plugins-community
+/plugin install security-audit@claude-community
+```
+
+Do not open a PR against `anthropics/claude-plugins-community`. VERIFIED from the repo
+README: it is a read-only mirror and "Pull requests opened directly against this
+repository are closed automatically".
+
+Competition in that catalog, measured by parsing the live
+`.claude-plugin/marketplace.json` (VERIFIED, 1.58 MB file):
+
+```
+total plugins in claude-community: 2298
+entries mentioning "security":      203
+```
+
+Crowded but the bar is automated validation plus safety screening, not curation.
+
+### 2.2 Official marketplace, `claude-plugins-official`
+
+There is no application process. VERIFIED, quoted from
+`https://code.claude.com/docs/en/plugins`:
+
+> The official marketplace, `claude-plugins-official`, is curated separately. Anthropic
+> decides which plugins to include at its discretion. There is no application process,
+> and the submission form does not add plugins to the official marketplace.
+
+The docs also note that Anthropic already ships a `security-guidance` plugin in the
+official marketplace covering automatic per-change security review (VERIFIED). That is
+adjacent to this skill but not the same job, since it does not execute scanners.
+
+Do not spend effort here. Getting into `claude-community` and accumulating install counts
+is the only visible input to official curation.
+
+### 2.3 claude.com/plugins directory
+
+VERIFIED by fetching the page: a browsable, searchable directory that displays install
+counts per plugin and an "Anthropic verified" badge where applicable. It shows a "Submit
+your plugin" section reading "Share your plugin with the Claude community. We'll review
+it for the directory". Pagination indicated 4 pages.
+
+```
+https://claude.com/plugins
+```
+
+This is the web surface of the same directory reached by the Console form in 2.1. One
+submission covers both. Install counts are public, which makes this the best available
+adoption metric.
+
+### 2.4 anthropics/skills
+
+`https://github.com/anthropics/skills`, 166.6k stars (VERIFIED). It has no
+`CONTRIBUTING.md`; the raw URL returns HTTP 404 (VERIFIED). The README carries a
+disclaimer that the skills are "provided for demonstration and educational purposes only".
+
+There is no external contribution path. Skip it.
+
+---
+
+## Tier 3: third-party directories and marketplaces
+
+### 3.1 Skill Store
+
+VERIFIED by fetching `https://github.com/aiskillstore/marketplace` (405 stars, 41 forks).
+Submission is by web form, not PR. Quoted mechanics from the README:
+
+```
+1. Visit https://skillstore.io/submit
+2. Enter your GitHub repository URL containing SKILL.md
+3. Automated security analysis runs
+4. Maintainer review and approval
+5. Publication to the marketplace
+```
+
+PRs adding skills are closed. Requirements: `SKILL.md` per the Agent Skills spec,
+supporting files, LICENSE recommended. This repo already satisfies all three.
+
+Install path once listed:
+
+```bash
+npx skillstore add cdmx-in/security-audit
+```
+
+Positioning note: Skill Store brands itself as "security-audited skills". A security
+audit skill listed there is on-theme.
+
+### 3.2 claudemarketplaces.com
+
+VERIFIED by fetching the site: claims 23,600+ skills, 2,600+ marketplaces, 12,700+ MCP
+servers, and 380,000+ monthly visitors. Self-describes as independent and not affiliated
+with Anthropic. Last updated 2026-08-06.
+
+```
+https://claudemarketplaces.com
+```
+
+`UNVERIFIED`: whether listing is automatic scraping of GitHub or requires submission. No
+submit form was visible on the landing page. The scale of the index (23,600 skills)
+strongly suggests automated crawling, in which case setting the topics in Tier 0.1 and
+adding `marketplace.json` in Tier 1 is what gets you indexed. The site does sell paid
+promotional slots.
+
+### 3.3 Aggregators observed but not verified for submission mechanics
+
+All of these surfaced in search results with Claude Code skill and plugin listings.
+`UNVERIFIED` for every one of them: submission process, acceptance criteria, and traffic.
+
+```
+https://www.claudepluginhub.com
+https://www.claudedirectory.org
+https://awesomeskill.ai
+https://mcpmarket.com/tools/skills
+https://skills.rest
+https://lobehub.com/skills
+https://www.aitmpl.com          (davila7/claude-code-templates)
+```
+
+Most appear to be auto-generated indexes over public GitHub repos and marketplace files,
+which again means Tier 0 and Tier 1 are the actual levers. Check each for a submit form
+before spending time on manual outreach.
+
+### 3.4 Community marketplaces worth adding to
+
+`UNVERIFIED` across the board: I did not read the contribution files for any of these,
+so treat the names as leads, not instructions.
+
+- `davila7/claude-code-templates`, the repo behind aitmpl.com. Widely referenced.
+  `UNVERIFIED`: directory layout for a new skill and whether a PR template exists.
+- `wshobson/agents` and `wshobson/commands`. `UNVERIFIED`: whether external
+  contributions are accepted at all.
+- `hesreallyhim/awesome-claude-code`. `UNVERIFIED`: current submission mechanics. It
+  historically used a structured data file plus a helper command rather than free-form
+  README edits, so read `CONTRIBUTING.md` before opening a PR.
+- `travisvn/awesome-claude-skills` and `ComposioHQ/awesome-claude-skills`. Both have
+  active PR queues (VERIFIED only in the sense that PR pages exist). `UNVERIFIED`:
+  acceptance criteria.
+
+For each, the correct first step is the same: read `CONTRIBUTING.md`, follow the exact
+format used by existing entries, one PR per list, and do not batch-spam them on the same
+day.
+
+---
+
+## Tier 4: community channels
+
+### 4.1 Hacker News, Show HN
+
+VERIFIED by fetching `https://news.ycombinator.com/showhn.html`. Quoted:
+
+> Show HN is for something you've made that other people can play with.
+
+> Off topic: blog posts, sign-up pages, newsletters, lists, and other reading material.
+
+> Please don't ask friends to upvote or comment. That's not ok on HN.
+
+The work must be non-trivial, something you worked on personally, and easy to try
+"without barriers such as signups or emails". This skill qualifies: it is MIT, installs
+in one command, and needs no account.
+
+`UNVERIFIED`: optimal posting time. The commonly repeated advice is weekday mornings US
+Eastern, but I did not verify this against 2026 data. Do not treat it as fact.
+
+Preconditions before posting: Tier 0 and Tier 1 complete, README shows a real report
+excerpt, and the one-line install works on a clean machine. A Show HN that lands on a
+repo with a null description converts nothing.
+
+### 4.2 Reddit
+
+`UNVERIFIED`. I could not retrieve the rules. `old.reddit.com/r/ClaudeAI/about/rules`
+returned "You've been blocked by network security" through the browser tool, and I will
+not paraphrase subreddit rules from memory.
+
+Read these manually before posting:
+
+```
+https://www.reddit.com/r/ClaudeAI/about/rules/
+https://www.reddit.com/r/ClaudeCode/about/rules/
+https://www.reddit.com/r/netsec/about/rules/
+```
+
+r/netsec in particular is known for strict submission filtering; check its rules
+carefully, since a tool launch may not qualify there at all. Several Claude subreddits
+run scheduled showcase threads rather than allowing standalone promo posts. Confirm
+whether one exists before posting a top-level thread.
+
+### 4.3 Discord
+
+`UNVERIFIED`. I did not confirm an official Anthropic or Claude Developers Discord invite
+URL. Do not post an invite link you have not opened yourself. If one exists, find it
+linked from `https://claude.com` or the Claude Code docs footer rather than from a
+third-party blog.
+
+### 4.4 X/Twitter, dev.to
+
+`UNVERIFIED` for all of it: which accounts amplify Claude Code tooling in 2026, which
+hashtags carry traffic, and whether dev.to has an active Claude Code tag or publication.
+I did not verify any of this. Treat as unresearched.
+
+---
+
+## What actually drives adoption
+
+Honest scope note: `UNVERIFIED` for the general claim. I found no retrospective or
+dataset analysing why specific Claude Code skills became popular. What follows is
+inference from the comparative repo data I did collect, not evidence.
+
+What the data does show:
+
+1. Discovery is mechanical before it is social. This repo currently has a null
+   description and zero topics and does not appear in any relevant GitHub search.
+   `velimattiv/claude-security-audit` set 12 topics and still has 0 stars, so topics are
+   necessary and not sufficient.
+2. Neither this repo nor its closest competitor has a demo GIF or screenshot (VERIFIED
+   for both). A security tool's output is a report, which is inherently screenshot-able.
+   An embedded excerpt of a real `SECURITY-AUDIT-*.md` showing severity ranking and an
+   OWASP tag is the cheapest credibility signal available and no competitor has it.
+3. Install friction is a real filter. The current path is clone, cd, run a script,
+   restart. The plugin path in Tier 1 reduces that to two lines typed inside Claude Code.
+   Show HN guidelines explicitly reward removing barriers.
+4. Install counts are public on `claude.com/plugins` (VERIFIED). That makes the community
+   marketplace both a distribution channel and the only public scoreboard, which likely
+   feeds the curation decision for the official marketplace.
+5. Context cost is now shown in the `/plugin` UI (VERIFIED from the docs, v2.1.143+).
+   Measured sizes for this skill: `SKILL.md` is 18,552 bytes, roughly 4.6k tokens, and
+   the ten reference files total 121 KB but load lazily. The frontmatter description is
+   793 characters, roughly 198 tokens, and is always resident. The progressive disclosure
+   structure here is already correct; do not inline the references.
+
+---
+
+## Ordered action list
+
+```
+1.  gh repo edit: set description + 16 topics                    5 min
+2.  Delete or gitignore oa.yaml (2.8 MB)                         2 min
+3.  Decide repo rename to security-audit                        15 min
+4.  Add .claude-plugin/marketplace.json                          20 min
+5.  Add security-audit/.claude-plugin/plugin.json                10 min
+6.  claude --plugin-dir ./security-audit, confirm invocation     15 min
+7.  claude plugin validate ./security-audit                       5 min
+8.  README: add the two-line /plugin install path                10 min
+9.  README: embed a real report excerpt, add a demo GIF          60 min
+10. Submit at platform.claude.com/plugins/submit                 20 min
+11. Submit at skillstore.io/submit                               10 min
+12. Read CONTRIBUTING.md for each awesome list, one PR each    varies
+13. Read subreddit rules, then post where permitted            varies
+14. Show HN, only after 1 through 9 are done                     30 min
+```
+
+Steps 1 through 8 are prerequisites for everything else and total under two hours.
+Steps 12 through 14 are unverified in their mechanics and must be researched before
+execution.

@@ -82,6 +82,7 @@ No flag runs the full static audit: phases 0-6 and 8-9, no DAST.
 | Phase 4 dependencies and supply chain | `references/sca-supply-chain.md` |
 | Phase 5 IaC, containers, CI workflows, headers | `references/iac-cloud-config.md` |
 | Phase 5 Supabase or Firebase detected | `references/baas-supabase-firebase.md` |
+| Phase 3/5 stack is Postgres, Redis, React, Next.js, Go or Node | `references/stack-checks.md` |
 | Phase 6a manual review of AI-code failure classes | `references/vibecoding-checklist.md` |
 | Phase 6b app calls an LLM API | `references/llm-app-security.md` |
 | Phase 7 DAST, or probing authorization/IDOR | `references/dast-and-authz.md` |
@@ -238,7 +239,14 @@ not worth the user's attention while a reachable one exists.
 ## Phase 5 — Configuration
 
 Configuration is where AI-generated apps actually fail. Code-level SAST does not see
-any of it. Run every sub-check that applies:
+any of it.
+
+**Start with `references/stack-checks.md` if Phase 0 found Postgres, Redis, React,
+Next.js, Go or Node.** It leads with two CVSS 10.0 issues — React2Shell, which is
+actively exploited and requires secret rotation as well as an upgrade, and an
+unauthenticated Redis reachable off-host. Both outrank anything a scanner will tell you.
+
+Then run every sub-check that applies:
 
 - **IaC, containers, CI workflows, security headers, TLS** →
   `references/iac-cloud-config.md`
