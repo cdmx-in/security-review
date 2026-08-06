@@ -743,3 +743,102 @@ glama.ai remain MCP-only and have not expanded into skills.
 5. Everything else auto-indexes.
 
 All four active steps require the plugin packaging described in Tier 1.
+
+---
+
+# Appendix 3: channels, and a correction on awesome-lists
+
+## Awesome-lists matter less than assumed
+
+The three largest community Claude Code projects — SuperClaude (23.7k stars),
+davila7/claude-code-templates (30.1k), and wshobson/agents (38.5k) — are **all absent**
+from `awesome-claude-code`. They got large without being listed.
+
+The maintainer says so directly in CONTRIBUTING:
+
+> "Too many people think like this: (i) Build something awesome; (ii) Submit to Awesome
+> Claude Code; (iii) Get accepted, because of being awesome; (iv) Get users. However, a
+> more likely chain of events is: (i) Build something awesome; (ii) Get users;
+> (iii) Submit it."
+
+Treat a listing as a lagging indicator, not a launch strategy. There is a Security
+category, and the gate is 14 days of ongoing commits **or** 100 stars.
+
+## The channel with actual numbers attached
+
+`claude.com/plugins` is sorted by installs and publishes them. As of 2026-08-06:
+Frontend Design 1,134,112 · **Superpowers 1,009,371 (community)** · Code Review 438,525 ·
+Context7 417,801 (community) · Skill Creator 385,083.
+
+A community plugin sitting at #2 with a million installs is the strongest evidence in
+this whole document that the directory is the channel that matters. Note the official
+catalog is auto-registered on first launch; the community catalog must be added manually,
+and still produced those numbers.
+
+## Reddit, precisely
+
+**r/ClaudeCode** (377k) is the better first post despite being smaller. Rule 5 requires
+standalone posts to be a real write-up — what you built, how Claude Code was used, what
+you learned — but there is **no karma gate**. Simple drops go in the weekly showcase
+thread. Flair: "Built with Claude Code".
+
+**r/ClaudeAI** (1.06M) explicitly encourages self-promotion under Rule 7, but requires
+**50+ total karma** for a feed post; below that you are redirected to the showcase
+megathread, where mods note sub-50 posts "very rarely get any traction". Must be free to
+try and say so. No referral links.
+
+**r/netsec is effectively closed.** Rule 8 bans tool and README links outright, Rule 4
+requires a 6+ month history of quality contribution before anything commercial, and
+Rule 9 bans LLM-generated posts. The only viable path is a technical writeup explaining
+what is genuinely novel about the analysis — not a repo link — or the monthly tool thread.
+
+## X
+
+No hashtags. Across ~25 sampled posts from every relevant account, zero used one;
+distribution there is @-mentions and quote-tweets.
+
+Best realistic target is **@claude_code** (47.6k), an independent community account with
+a demonstrated pattern of amplifying third-party skills including install instructions.
+Official accounts: @ClaudeDevs (634k) is the developer channel; @AnthropicAI is research
+and policy, not tooling.
+
+## Show HN: low priority for this category
+
+Median score across ~40 "Claude Code skill" submissions is **3-4 points**. SuperClaude
+got 6. Superpowers got 1, 4, 4 and 3 across four attempts. The two outliers were a skill
+with a **demo video** and honest framing (337 points), and a third party reviewing
+someone else's project (50).
+
+Show HN rules explicitly exclude "blog posts, sign-up pages... and other reading
+material" and warn against "quickly-generated one-offs". If you go, go with a demo video,
+on a Sunday around 12:00 UTC. Expect little.
+
+## Stars are not adoption
+
+davila7/claude-code-templates has 30,131 stars and **17,540 npm downloads per month**.
+SuperClaude's npm package sees **166 per month**. Superpowers is the only one where usage
+exceeds stars.
+
+An ICSE 2026 paper identified roughly six million suspected fake stars on GitHub and
+names AI and LLM projects as the main remaining target category. Do not benchmark against
+star counts in this space.
+
+## The one documented adoption event
+
+Jesse Vincent launched Superpowers on 2025-10-09. Simon Willison wrote it up the next
+day, calling it "a really significant piece". That is the clearest causal catalyst
+verifiable for any project in this category, and it was not a list, a marketplace, or
+Show HN. Note the install was two commands, not one, so friction was not decisive.
+
+## Ordered
+
+1. Community plugin directory — `clau.de/plugin-directory-submission`. Only channel with
+   verified install numbers, and default-reachable from every Claude Code install.
+2. r/ClaudeCode standalone post with a real write-up. No karma gate.
+3. X, @-mentioning @claude_code.
+4. r/ClaudeAI feed post if you have 50+ karma, else the megathread.
+5. A technical writeup on what is novel here. Unlocks r/netsec, doubles as dev.to
+   (`claudecode`, not `claude-code`, which 404s) and Medium AI Advances (99k followers,
+   11% acceptance, 24-hour decisions).
+6. awesome-claude-code Security category, once past the gate. Lagging indicator.
+7. Show HN, only with a demo video. Low priority.
