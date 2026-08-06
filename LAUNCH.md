@@ -5,20 +5,42 @@ Everything here needs your account, so the text is ready to paste rather than do
 
 Rules research behind these choices is in `DISTRIBUTION.md`.
 
-## 0. Before anything: repo metadata
+## 0. Before anything: the About section
 
-Needs org admin on `cdmx-in`. The repo currently has a null description and no topics,
-so it surfaces in no GitHub search.
+Needs org admin on `cdmx-in`. The repo currently has a null description, no topics and no
+homepage, so it surfaces in no GitHub search.
+
+**Description** (350 char limit, this is 273):
+
+```
+Claude Code skill that runs real security scanners (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, ZAP) then verifies every finding against source. SAST, secrets across full git history, SCA, IaC, Supabase/Firebase RLS. One report tagged to OWASP Top 10 2025.
+```
+
+**Website:** `https://cdmx.in`
+
+**Topics:**
+
+```
+claude-code claude-skill claude-plugin security sast dast sca
+secret-scanning appsec devsecops owasp semgrep gitleaks trivy
+vulnerability-scanner ai-agents
+```
+
+One command, if run by someone with admin:
 
 ```bash
 gh repo edit cdmx-in/security-review \
-  --description "Claude Code skill that runs real security scanners (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, ZAP) then verifies every finding against source. SAST, secrets across git history, SCA, IaC, Supabase/Firebase RLS, OWASP Top 10 2025." \
+  --homepage "https://cdmx.in" \
+  --description "Claude Code skill that runs real security scanners (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, ZAP) then verifies every finding against source. SAST, secrets across full git history, SCA, IaC, Supabase/Firebase RLS. One report tagged to OWASP Top 10 2025." \
   --add-topic claude-code --add-topic claude-skill --add-topic claude-plugin \
   --add-topic security --add-topic sast --add-topic dast --add-topic sca \
   --add-topic secret-scanning --add-topic appsec --add-topic devsecops \
-  --add-topic owasp --add-topic semgrep --add-topic gitleaks \
+  --add-topic owasp --add-topic semgrep --add-topic gitleaks --add-topic trivy \
   --add-topic vulnerability-scanner --add-topic ai-agents
 ```
+
+Or in the UI: repo page → the gear icon beside **About** → paste description, website and
+topics → Save changes.
 
 ## 1. Community plugin directory
 
