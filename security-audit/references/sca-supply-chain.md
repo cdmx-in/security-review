@@ -91,7 +91,8 @@ trivy repo https://github.com/org/repo
 
 **Trivy exits 0 by default even with findings.** Pass `--exit-code 1` to gate. Note that
 the **secret scanner's exit code is 0 regardless**, so never gate on Trivy alone for
-secrets — that is gitleaks' job. `--exit-code` has also historically been sensitive to
+secrets — that is gitleaks' job (its secret ruleset also varies by version: one field
+canary run missed a bare `AKIA…` key ID outright — `sast-secrets.md` has the comparison). `--exit-code` has also historically been sensitive to
 flag order; confirm it actually fails on a known-bad input rather than assuming.
 
 Scanning is slower than expected mostly because `fs` and `image` run the secret and
@@ -166,6 +167,14 @@ This does symbol-level reachability analysis, so it reports only vulnerabilities
 code can actually reach. When Trivy or osv-scanner flags a Go module and govulncheck
 does not, govulncheck is right and the finding is noise. Say that in the report rather
 than passing along a CVE nobody can trigger.
+
+Divergence from osv-scanner is the norm: osv-scanner reports every advisory in the
+lockfile, govulncheck only the vulnerable symbols your binaries call, so a double-digit
+advisory list collapsing to two or three reachable findings is both tools working. When
+a trace looks surprising — a module you never import directly, like grpc arriving via
+pgx — confirm the path with `go mod why -m <module>` and `govulncheck -show traces`
+before reporting it. And when the audit is scoped to one deployable, scope the run
+(`govulncheck ./cmd/<target>/...`) or the report inherits a sibling binary's call graph.
 
 Exit 3 on findings, 0 clean — **but `-format json|sarif|openvex` always exits 0.**
 Parse the output or run it twice if you need both a gate and a report.

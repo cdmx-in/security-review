@@ -82,9 +82,12 @@ on a parse error, Bandit dropping its excludes when filenames are passed (which 
 pre-commit does), TruffleHog under a shallow clone, gitleaks with a custom config missing
 `useDefault`.
 
-A clean report is the result people act on, so the skill plants a known-vulnerable canary
-and confirms each scanner flags it before reporting anything as clean. The report records
-which scanners were canary-verified.
+A clean report is the result people act on, so before the tool inventory is even
+reported, the skill plants a known-vulnerable canary set — fake credentials, a shell
+injection, a pinned vulnerable dependency — and runs every present scanner against it.
+The inventory records each tool as canary-verified, broken (with the actual error), or
+missing, and a broken host install falls back to the tool's official Docker image
+before anything degrades to grep.
 
 ## The repo under audit is treated as hostile input
 
@@ -179,7 +182,7 @@ Longer form, with citations: [WRITEUP.md](WRITEUP.md).
 | Path | What |
 |---|---|
 | [`security-audit/SKILL.md`](security-audit/SKILL.md) | The orchestrator |
-| [`security-audit/references/`](security-audit/references/) | Ten reference files, loaded on demand per phase |
+| [`security-audit/references/`](security-audit/references/) | Eleven reference files, loaded on demand per phase |
 | [`WRITEUP.md`](WRITEUP.md) | Why silence is the failure mode worth designing against |
 | [`DISTRIBUTION.md`](DISTRIBUTION.md) | Verified publishing channels and their rules |
 | [`LAUNCH.md`](LAUNCH.md) | Launch checklist |

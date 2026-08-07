@@ -4,7 +4,7 @@ description: Use when the user asks for a security review, security audit, vulne
 allowed-tools: Read, Grep, Glob, Bash, Write, Edit, Agent, WebSearch, WebFetch, TodoWrite
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   author: Codemax IT Solutions Pvt. Ltd.
   homepage: https://cdmx.in
 ---
@@ -79,6 +79,7 @@ No flag runs the full static audit: phases 0-6 and 8-9, no DAST.
 
 | When | Read |
 |---|---|
+| Phase 1 tool inventory — canary set, Docker fallback | `references/preflight.md` |
 | Phase 2 secrets, Phase 3 SAST | `references/sast-secrets.md` |
 | Phase 4 dependencies and supply chain | `references/sca-supply-chain.md` |
 | Phase 5 IaC, containers, CI workflows, headers | `references/iac-cloud-config.md` |
@@ -113,6 +114,11 @@ and `.github/workflows/`.
 Determine and record:
 - **Languages and package managers** present (drives which SAST/SCA tools run).
 - **Framework** (Next.js, Express, FastAPI, Django, Rails, Go net/http…).
+- **Deployables.** Does the repo ship more than one independently-deployed unit —
+  multiple `main` packages under `cmd/` (`go list -f '{{.Name}} {{.Dir}}' ./...`),
+  workspaces under `apps/`/`packages/`/`services/`, more than one Dockerfile? If the
+  user scoped the audit to one of them, resolve that scope to explicit paths now —
+  recursive defaults (`./...`, `-r .`) silently pull in every sibling.
 - **Backend platform** — grep for `supabase`, `firebase`, `@aws-sdk`, `prisma`,
   `mongoose`. Supabase or Firebase means Phase 5 BaaS checks are mandatory, not optional.
 - **LLM usage** — grep for `openai`, `anthropic`, `langchain`, `@ai-sdk`,
@@ -151,8 +157,34 @@ Use the PowerShell form on Windows. `command -v` under Git Bash resolves `.exe` 
 `.cmd` or `.bat` shims, so npm-installed tools report missing when they are present —
 confirm with `<tool> --version` before telling a user to install something they have.
 
-Report the inventory as a short list. Then:
-- If **gitleaks and semgrep are both missing**, the audit is substantially weaker.
+Report the inventory only after canary verification. `command -v` proves a binary
+exists, not that it works — a semgrep found on PATH has fatally errored on every
+current rule in `p/security-audit` and still printed `OK` here. And every tool in this
+list has a documented mode where it scans nothing and exits 0: Semgrep on a parse
+error or a misconfigured `--config`, Bandit when filenames are passed and its excludes
+are dropped, TruffleHog under a shallow clone where no history exists to scan,
+osv-scanner on Windows where `core.autocrlf` changes content hashes and C/C++
+vulnerabilities disappear.
+
+So read `references/preflight.md`, plant its canary set in
+`$TMP/security-audit/canary/` (PowerShell `$env:TEMP\security-audit\canary\`), run
+each tool this audit will use against it with the same config the real scan will use,
+and report a three-state inventory:
+
+- **OK** — present and flagged its canary.
+- **BROKEN** — present but errored or stayed silent on the canary. Record the actual
+  error next to the tool name.
+- **MISS** — not installed.
+
+govulncheck is the one exception: it cannot be cheaply canaried, so report it as
+`present — verified at first use` (the reference says why its failures are loud
+rather than silent).
+
+For each BROKEN or MISS tool:
+- **If docker is OK, prefer the tool's official image** — it sidesteps the packaging
+  rot that breaks host installs. Ask before pulling, rerun the canary through the
+  container, and use the one-liners in `references/preflight.md`.
+- If **gitleaks and semgrep are both unusable**, the audit is substantially weaker.
   Offer the one-line install (see `references/sast-secrets.md`) and let the user decide.
 - **Never block on a missing tool.** Phases 2, 3, 5 and 6 have documented grep-based
   degraded paths in their references; label the method honestly in the report. Phase 4
@@ -161,30 +193,12 @@ Report the inventory as a short list. Then:
 - Note which tools phone home (`semgrep --config p/…` fetches rules; TruffleHog
   verification calls the credential's live API) so an air-gapped user can opt out.
 - Send every scan artifact to a temp directory, never the repo. Create
-  `$TMP/security-audit/` (PowerShell `$env:TEMP\security-audit\`) and write all JSON and
-  SARIF there. Delete it at the end of Phase 9.
+  `$TMP/security-audit/` and write all JSON and SARIF there. Delete it at the end of
+  Phase 9.
 
-**Prove the scanner works before trusting a clean result.** Every tool here has a
-documented mode where it scans nothing and exits 0: Semgrep on a parse error or a
-misconfigured `--config`, Bandit when filenames are passed and its excludes are dropped,
-ZAP when authentication silently fails so it only ever sees the login page, TruffleHog
-under a shallow clone where no history exists to scan, osv-scanner on Windows where
-`core.autocrlf` changes content hashes and C/C++ vulnerabilities disappear.
-
-So plant a canary. Write one obviously-vulnerable file to the temp directory and confirm
-the scanner flags it:
-
-```python
-# $TMP/security-audit/canary.py
-import subprocess
-password = "hunter2sekrit"
-subprocess.call("ls " + input(), shell=True)
-```
-
-If a scanner reports nothing on that, it is broken or misconfigured, and its silence on
-the real codebase means nothing. **A clean scan from an unverified tool is the worst
-outcome this skill can produce** — it is the one result a user will act on by shipping.
-Record in the report which scanners were canary-verified.
+**A clean scan from an unverified tool is the worst outcome this skill can produce** —
+it is the one result a user will act on by shipping. Record the three-state inventory
+in the report's coverage section.
 
 ## Phase 2 — Secrets, across full git history
 
@@ -221,6 +235,12 @@ Semgrep is the polyglot baseline and covers JS/TS, Python, Go, Java, C#, Ruby, P
 Rust. Add the language-native scanner where one exists: Bandit for Python, gosec for
 Go, Brakeman for Rails. Do not run a language's scanner when that language is absent.
 
+**Scope the scan paths.** If Phase 0 found multiple deployables and the audit is scoped
+to one, pass explicit paths — `gosec ./cmd/idp/... ./internal/...`, not `./...` — then
+check the scanner's emitted file list for out-of-scope paths before triaging. A finding
+in a sibling binary is a different system's risk and does not belong in this report
+unlabelled.
+
 **Triage is the work here.** Scanner output is a candidate list. For each candidate,
 open the file and answer:
 - What does this code do with untrusted input? Trace the path. Ask that, rather than
@@ -248,7 +268,10 @@ Beyond CVE counts, check the things that actually bite AI-generated projects:
   a non-existent package, and attackers pre-register the common ones.
 - **Lockfile present and committed.** Without one, "it worked yesterday" is luck.
 - **Reachability.** For Go, `govulncheck` proves whether vulnerable code is called.
-  Prefer it over raw CVE lists — it removes most of the noise.
+  Prefer it over raw CVE lists — and expect it to report far fewer findings than
+  osv-scanner, because one is symbol-level and the other advisory-level; an 11-to-2
+  gap is both tools working, not one failing (see the reference). Scope it like the
+  SAST pass when the audit is scoped: `govulncheck ./cmd/<target>/...`.
 
 Ecosystems outside the main four have their own one-liners, and osv-scanner or Trivy
 covers the rest: `cargo audit` (Rust), `composer audit` (PHP),

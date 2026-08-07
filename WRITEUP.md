@@ -47,19 +47,25 @@ Each of these is individually a bug report. Together they are a design constrain
 This is worse than it sounds, because clean is the result people act on. Nobody ships on
 the strength of a report full of findings. They ship on a green check.
 
-So the tool now plants a canary. Before trusting any scanner's silence, it writes an
-obviously vulnerable file and confirms the scanner flags it:
+So the tool now plants a canary set before the tool inventory is even reported. It
+writes obviously vulnerable files — this one, plus a requirements.txt pinning a
+known-vulnerable release — and confirms each scanner flags them:
 
 ```python
 import subprocess
-password = "hunter2sekrit"
+aws_key = "AKIAQYLPMN5G3XVRWTZK"              # fake, format-valid
+github_token = "ghp_<36 random characters>"   # fake PAT, generated fresh each run
 subprocess.call("ls " + input(), shell=True)
 ```
 
-Hardcoded credential, shell injection, unvalidated input. If Semgrep or Bandit reports
-nothing on that, the tool is broken or misconfigured, and its silence on the real
-codebase carries no information. The audit report records which scanners were
-canary-verified and which were not.
+Leaked credentials, shell injection, unvalidated input. The fakes have to be
+format-valid, because scanners allowlist documentation keys — a polite canary tests
+nothing. (Format-valid enough, in fact, that a literal example PAT cannot be printed
+here: it trips GitHub push protection on this very repository, which is the property
+being tested.) If a scanner reports nothing on that file, it is broken or
+misconfigured, and its silence on the real codebase carries no information. The
+inventory reports every tool as canary-verified, broken with the actual error, or
+missing — a present-but-broken scanner never prints `OK`.
 
 This is a five-line check that every security pipeline should have and almost none do.
 

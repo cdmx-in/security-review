@@ -176,6 +176,13 @@ finding. Triage every hit.
 The paper's own conclusion is that no single tool suffices, which is why both are here:
 gitleaks for recall, TruffleHog verification for precision.
 
+Trivy's secret scanner is neither. Its ruleset is markedly narrower than gitleaks',
+and its coverage moves between versions: in field canary testing one install missed a
+bare AWS access-key ID (`AKIA…`) outright and fired only on the GitHub PAT in the same
+file, while v0.73.0 catches both. Treat a Trivy secret hit as corroboration, never as
+coverage: gitleaks is the gate for AWS-style keys, and Trivy's secret scanner exits 0
+whatever it finds (see `sca-supply-chain.md`).
+
 Three operational traps:
 
 - **In GitHub Actions, `fetch-depth: 0` is mandatory.** The default shallow clone means
