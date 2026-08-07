@@ -65,6 +65,12 @@ go install github.com/securego/gosec/v2/cmd/gosec@latest
 
 macOS/Linux: `brew install gitleaks semgrep trufflehog gosec`.
 
+**pip installs land in a `Scripts\` directory that is frequently not on PATH** on
+Windows — `pip install semgrep` succeeds, then `semgrep` is "not found" in the same
+shell. Do not conclude the install failed or reinstall: `pip show -f semgrep` prints
+the real location, `python -m semgrep --version` runs it regardless, and a new shell
+picks up PATH edits an installer made.
+
 Everything here is free and account-free. Two network caveats: `semgrep --config p/…`
 fetches rules over the network and sends metrics unless you pass `--metrics=off`, and
 TruffleHog's verification feature calls the credential's live API by design.
@@ -96,6 +102,12 @@ gitleaks git --pre-commit --staged --redact -v
 
 Exit codes: `0` clean, `1` leaks found or error, `126` unknown flag. Override the
 findings exit code with `--exit-code N`.
+
+**`dir` walks the raw filesystem and does not consult `.gitignore`**, so on a built
+project most of its hits sit in `.next/`, `dist/` or `node_modules/` — hundreds of
+artifact matches that drown the question that matters, "is anything committed?".
+Answer that with `gitleaks git`, then point `dir` at specific build-output directories
+as a separate, separately-labelled pass.
 
 **A custom `.gitleaks.toml` replaces the entire default ruleset** unless it begins with:
 
@@ -201,24 +213,33 @@ For each hit, in order:
 
 1. **Is the value real?** `placeholder`, `your-key-here`, `xxx`, and obvious test
    fixtures are not findings. Check the shape against the provider's format.
-2. **Is it reachable?** A key in `dist/`, `.next/`, or any client bundle is public
+2. **Is it committed at all?** A hit from a filesystem scan of a gitignored
+   working-tree file is not a leak. Confirm with
+   `git log --oneline --all -- <path>` — empty output means never committed
+   (`--diff-filter=A` shows when it arrived, if not). Committed, in a deployed bundle,
+   or otherwise published → continue as a leak. Never committed and never shipped →
+   note it as local hygiene and stop; rotation is not required.
+3. **Is it reachable?** A key in `dist/`, `.next/`, or any client bundle is public
    the moment the app is deployed. That is automatically more severe than the same
    key in a server-only file.
-3. **What is the blast radius?** These are critical no matter where they appear:
+4. **What is the blast radius?** These are critical no matter where they appear:
    - `service_role` (Supabase) — bypasses row-level security entirely
    - `AKIA…` (AWS access key) — exposed AWS keys have produced six-figure bills in hours
    - `sk_live_…` (Stripe secret) — live payment operations
    - `sk-…` / `sk-ant-…` (LLM provider keys) — billable, and AI-credential leaks rose
      81% year over year
    - Any private key block (`-----BEGIN … PRIVATE KEY-----`)
-4. **Is it in history only?** Still live. `git rm` does not remove anything; git is
+5. **Is it in history only?** Still live. `git rm` does not remove anything; git is
    append-only and every clone has the full history.
 
 Never paste the full value into the report. Location, type, first 4 characters.
 
 ## Remediation: rotate then scrub
 
-Users get this backwards constantly. State the order explicitly.
+Users get this backwards constantly. State the order explicitly. This procedure is for
+secrets that are actually exposed — committed to history, shipped in a bundle, or
+otherwise published. A never-committed working-tree hit (triage step 2) gets a
+`.gitignore` note, not this.
 
 1. **Rotate the credential at the provider.** Until this happens the secret is
    compromised, and nothing else you do matters.

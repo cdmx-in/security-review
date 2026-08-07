@@ -129,6 +129,14 @@ pnpm audit --audit-level high --prod --json
 `--omit=dev --audit-level=high` is the sane default; unfiltered `npm audit` is
 notoriously noisy on dev-only advisories and trains people to ignore it.
 
+**Advisory severities drift after publication.** The audit database re-rates
+advisories, so an `--audit-level=high` gate that passed at merge time can start
+failing on an untouched branch when a moderate advisory is re-rated high. A CI audit
+job that "broke on its own" is usually this, not a new dependency. It also means a
+green gate today is not durable evidence — during an audit, run the check fresh
+rather than citing CI, and pin decisions with `overrides` (or a recorded suppression)
+instead of trusting the threshold to stay stable.
+
 `npm audit signatures` is cheap and catches tampering that a CVE scan cannot. Run it.
 
 npm has no native ignore list — force patched versions through `overrides` in

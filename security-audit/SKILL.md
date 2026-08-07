@@ -4,7 +4,7 @@ description: Use when the user asks for a security review, security audit, vulne
 allowed-tools: Read, Grep, Glob, Bash, Write, Edit, Agent, WebSearch, WebFetch, TodoWrite
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   author: Codemax IT Solutions Pvt. Ltd.
   homepage: https://cdmx.in
 ---
@@ -156,6 +156,9 @@ done
 Use the PowerShell form on Windows. `command -v` under Git Bash resolves `.exe` but not
 `.cmd` or `.bat` shims, so npm-installed tools report missing when they are present —
 confirm with `<tool> --version` before telling a user to install something they have.
+The inverse trap: pip installs a real `semgrep.exe` into a `Scripts\` directory that is
+often not on PATH, so a tool installed minutes ago still reports MISS — try
+`python -m <tool> --version` before concluding it is absent or reinstalling.
 
 Report the inventory only after canary verification. `command -v` proves a binary
 exists, not that it works — a semgrep found on PATH has fatally errored on every
@@ -184,8 +187,10 @@ For each BROKEN or MISS tool:
 - **If docker is OK, prefer the tool's official image** — it sidesteps the packaging
   rot that breaks host installs. Ask before pulling, rerun the canary through the
   container, and use the one-liners in `references/preflight.md`.
-- If **gitleaks and semgrep are both unusable**, the audit is substantially weaker.
-  Offer the one-line install (see `references/sast-secrets.md`) and let the user decide.
+- If docker cannot cover it either, offer the per-OS install one-liner
+  (`references/sast-secrets.md` → Install — winget/pip on Windows, brew elsewhere) and
+  let the user decide. If **gitleaks and semgrep are both unusable**, say explicitly
+  that the audit is substantially weaker until one is installed.
 - **Never block on a missing tool.** Phases 2, 3, 5 and 6 have documented grep-based
   degraded paths in their references; label the method honestly in the report. Phase 4
   is the exception — you cannot grep for a CVE, so with no scanner installed, dependency
@@ -206,10 +211,14 @@ This runs first because it is the highest-yield phase and its findings are alrea
 public. See `references/sast-secrets.md` for exact syntax.
 
 Order of operations:
-1. **Working tree**, then **full history** — a secret deleted in the current tree is
-   still live in history. `git rm` does not remove it.
-2. **Built bundles** if they exist (`dist/`, `.next/`, `build/`) — this is where
-   client-exposed keys actually surface.
+1. **Tracked content: working tree, then full history** — a secret deleted in the
+   current tree is still live in history. `git rm` does not remove it. Scope this pass
+   to committed content (`gitleaks git`, or `git ls-files` piped into a filesystem
+   scan) — a bare directory scan sweeps gitignored build output, and hundreds of
+   artifact hits drown the one committed key that matters.
+2. **Built bundles as a separate, separately-labelled pass** if they exist (`dist/`,
+   `.next/`, `build/`) — this is where client-exposed keys actually surface. A hit
+   here is a client-exposure finding, not a repo-history leak; do not mix the two.
 3. **`.gitignore` hygiene** — a tracked `.env` is a finding:
    `git ls-files | grep -E "\.env($|\.)" | grep -vE "\.(example|sample|template|dist)$"`.
    The second filter matters: `.env.example` is legitimately committed, and flagging it
@@ -218,11 +227,16 @@ Order of operations:
 Triage every hit against the taxonomy in the reference. What matters:
 - Is it a **real credential** or a placeholder/test fixture? Judge from the scanner's
   match metadata and the key's format — never by opening the file (rule 2).
+- Is it **actually committed**? Before triaging blast radius, confirm the hit exists in
+  a commit (`git log --oneline --all -- <path>`, or it came from the history scan). A
+  working-tree-only hit in a gitignored file is local hygiene to note, not a leak, and
+  rotate-and-scrub does not apply to it.
 - Is it **still valid**? A secret in history that was never rotated is live.
 - What is its **blast radius**? A Supabase `service_role` key or an AWS `AKIA…` key
   is critical regardless of where it sits, because it bypasses authorization entirely.
 
-For every confirmed secret the remediation is **rotate first, scrub second**. Say this
+For every confirmed committed-or-exposed secret the remediation is **rotate first,
+scrub second**. Say this
 explicitly. Scrubbing history without rotating leaves the credential compromised, and
 users routinely get this backwards.
 
@@ -442,7 +456,10 @@ Fix in severity order, one finding per commit. For each:
 1. State the finding and the intended change before editing.
 2. Make the smallest change that closes the vulnerability at its root. If several
    routes share a missing check, fix the shared middleware, not each caller.
-3. Verify — re-run the specific scanner that found it, or write one focused test.
+3. Verify the fix **and** the build. Re-run the specific scanner that found it, or
+   write one focused test — then run the project's build/typecheck (and its test suite
+   when one exists and is fast). A dependency or framework bump can clear the CVE and
+   break the app, and a re-scan cannot see that; the fix is not done until both pass.
 4. Commit with a plain message: `fix(security): enforce owner check on /api/orders/:id`.
    **No co-author trailer, no generated-with line.**
 
