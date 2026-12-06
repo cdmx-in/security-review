@@ -12,6 +12,7 @@ whole thing switched off within a week.
 - [GitHub Actions](#github-actions)
 - [SARIF: do not merge](#sarif-do-not-merge)
 - [Baseline and ratchet](#baseline-and-ratchet)
+- [Writing suppressions](#writing-suppressions-for-a-teams-own-config)
 - [Rollout order](#rollout-order)
 
 ## Pre-commit hooks
@@ -225,3 +226,42 @@ The middle-ground gate that blocks serious new problems without touching the bac
           exit-code: '1'
           ignore-unfixed: true
 ```
+
+## Writing suppressions (for a team's own config)
+
+The audit never relies on any of these: in-repo suppressions are untrusted (`preflight.md` → Suppressions are untrusted). They are here for teams cleaning up noise.
+
+### gitleaks
+
+Suppression: `.gitleaksignore` at the repo root holding report `Fingerprint` values,
+or a `.gitleaks.toml` with regex/path/stopword allowlists. Write ignore entries
+**without the commit SHA** (`path/to/file.txt:generic-api-key:5`) — fingerprints
+containing a SHA are invalidated by squash-merge, so suppressed findings resurrect on
+the main branch. Baseline workflow for an existing repo drowning in findings:
+
+```bash
+gitleaks git --report-path baseline.json .
+gitleaks git --baseline-path baseline.json --report-path new.json .   # only new leaks
+```
+
+Gotcha: fingerprints include the commit SHA, so rewriting history invalidates every
+entry in `.gitleaksignore`.
+
+### Semgrep
+
+Suppression: `.semgrepignore` (gitignore syntax), inline `// nosemgrep: rule-id`,
+or `--baseline-commit`. Known bug: `nosemgrep` comments are ignored when writing with
+`--sarif-output`; redirect `--sarif > file` instead if that bites.
+
+### Bandit
+
+Suppression: inline `# nosec B608`, `-s B101,B601` to skip test IDs, `-x` for paths.
+Baseline (JSON only): `bandit -r . -f json -o baseline.json`, then
+`bandit -r . -b baseline.json`.
+
+### gosec
+
+Suppression: inline `// #nosec G402 -- reason`. Keep suppressions honest with
+`-nosec-require-rules -nosec-require-justification`, and keep them visible in the
+report with `-track-suppressions`. Per-path rules:
+`--exclude-rules="cmd/.*:G204,G304"`.

@@ -1,7 +1,7 @@
 {
   "name": "security-audit",
   "displayName": "Security Audit",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Runs real security scanners over code, full git history, dependencies, IaC and Supabase/Firebase row-level security, then verifies every finding against source before reporting.",
   "author": {
     "name": "Codemax IT Solutions Pvt. Ltd.",

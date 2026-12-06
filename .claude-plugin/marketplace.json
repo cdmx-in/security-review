@@ -12,7 +12,7 @@
       "name": "security-audit",
       "displayName": "Security Audit",
       "description": "Runs real security scanners (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, ZAP) over code, full git history, dependencies, IaC and Supabase/Firebase row-level security, then verifies every finding against source before reporting. Produces one severity-ranked report tagged to OWASP Top 10 2025.",
-      "version": "1.0.0",
+      "version": "1.3.0",
       "source": "./",
       "category": "security",
       "license": "MIT",

@@ -1,5 +1,12 @@
 # LLM and Agent Application Security
 
+## Procedure (Phase 6b)
+
+Only if Phase 0 found an LLM SDK. Work the
+OWASP LLM Top 10 2025: untrusted input reaching the system prompt, model output
+rendered without sanitization, tool definitions with destructive scope and no
+human gate, missing token and cost caps, system prompt shipped to the client.
+
 Read this when the app calls an LLM API. Most AI-built apps are themselves AI apps, so
 this applies more often than not.
 

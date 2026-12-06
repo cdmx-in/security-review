@@ -1,5 +1,23 @@
 # Failure Classes in AI-Generated Code
 
+## Procedure (Phase 6a)
+
+Work through the checklist below. These are ranked by measured
+frequency in audits of AI-built apps, and the top items are authorization and
+configuration failures that no SAST tool reports.
+
+The highest-value manual check: **enumerate every API route and confirm each one
+authorizes the caller against the specific object it touches**, not merely that
+someone is logged in. Build the route list from the codebase (Next.js `app/api`,
+Express routers, FastAPI/Flask decorators, an OpenAPI spec, plus any routes an accepted graphify
+graph from Phase 0 adds) so the list is complete, then check each route. Missing object-level
+authorization is OWASP A01:2025, the most common serious flaw, and it is invisible to
+every scanner in this skill.
+
+**Count the units.** Record `routes: <enumerated>/<checked>` and carry it into Coverage. A route nobody checked is a
+gap the report names, not a pass. Past about 15 routes, split the list into batches of about 10 and give each batch to a
+fresh subagent that returns rows per `triage.md` → Subagent contract; the parent does not read the handlers itself. With `--dast`, `dast-and-authz.md` section 5 turns this route list into confirmed findings.
+
 Ranked by measured frequency across three independent 2025 audits: a 50-app manual
 audit, an autonomous-pentest study covering 434 issues, and GitGuardian's secrets
 telemetry. Every incident cited here is documented, not hypothetical.
@@ -15,8 +33,8 @@ why SAST alone misses most of them, and why this checklist is worked manually.
 3. [Missing authorization / IDOR](#3-missing-authorization--idor--high)
 4. [No rate limiting](#4-no-rate-limiting-on-auth-otp-reset--high)
 5. [Secrets in git history](#5-secrets-committed-to-git--high)
-6. [Permissive CORS](#6-permissive-cors--mediumhigh)
-7. [Weak JWT handling](#7-weak-or-insecurely-stored-jwt--mediumhigh)
+6. [Permissive CORS](#6-permissive-cors--medium-high)
+7. [Weak JWT handling](#7-weak-or-insecurely-stored-jwt--medium-high)
 8. [Debug and admin exposure](#8-debug-mode-and-exposed-admin-routes--high-when-present)
 9. [SQL injection](#9-sql-injection-via-string-interpolation--medium)
 10. [Prompt injection](#10-prompt-injection--high-in-any-llm-app)

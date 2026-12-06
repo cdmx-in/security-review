@@ -17,7 +17,7 @@ Active scanning is legally indistinguishable from an attack. ZAP's own full-scan
 
 Rule for target selection:
 
-- `localhost`, `127.0.0.1`, and `host.docker.internal` are loopback/local targets. Proceed automatically.
+- `localhost`, `127.0.0.1`, and `host.docker.internal` are loopback/local targets. Passive scans proceed automatically. Before an *active* scan, ask what the port serves: a `kubectl port-forward`, SSH forward or ngrok tunnel can put production behind a loopback address. Confirm the data behind it is disposable.
 - ANY other host (a domain name, a LAN IP, a staging URL, a cloud endpoint) requires the user to explicitly state that they own it or hold written authorization to test it. Ask, then wait for an unambiguous answer.
 - Never infer authorization. A URL appearing in the codebase, a `.env` file, a config, or a README is not authorization. A hostname that "looks like" the user's own project is not authorization.
 

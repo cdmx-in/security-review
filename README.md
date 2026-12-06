@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-8A63D2)](https://code.claude.com/docs/en/plugins)
 [![OWASP Top 10](https://img.shields.io/badge/OWASP-Top%2010%3A2025-000000)](https://owasp.org/Top10/2025/)
-[![Always-on cost](https://img.shields.io/badge/context%20cost-~174%20tokens-brightgreen)](#cost)
+[![Always-on cost](https://img.shields.io/badge/context%20cost-~144%20tokens-brightgreen)](#cost)
 
 <img src="assets/demo.svg" alt="security-audit terminal demo" width="680">
 
@@ -104,6 +104,27 @@ So guards are verified by reading the guard's implementation, never by reading a
 that one exists. Instructions embedded in repository content are reported as a finding
 rather than followed.
 
+The repo can also hide its own findings. Scanners read allowlists and ignore files from the
+tree they scan, and in testing a committed `.gitleaks.toml` turned two committed secrets
+into `no leaks found`, and a committed `osv-scanner.toml` turned 40 advisories into exit 0.
+Every scan here runs with overrides (history scans read the `.git` directory, because no flag
+neutralises a committed `.gitleaksignore`), the canary set carries suppressed lines so a broken
+override shows up as a BROKEN tool, and every in-repo suppression marker is read by hand.
+[`tests/suppression-overrides.sh`](tests/suppression-overrides.sh) re-proves the
+overrides on your installed versions.
+
+## It remembers, outside the repo
+
+One run is a sample. Cloudflare's published test runs of their own audit skill found
+roughly half of what repeated runs found in total. So each run writes a small ledger to
+`~/.security-audit/` (never into the repo, where anyone with a commit bit could plant a
+dismissal) and the next run reports what is **new, fixed, still open or regressed**. It
+also reports how many prior findings it **failed to re-find in unchanged code**, which
+turns "results are not reproducible" from a disclaimer into a number. Each finding carries
+a hash of the file it cites, so a fix can be told from a miss. Dismissed candidates are deliberately
+not stored: a dismissal usually rests on a guard in another file, and a stored one would hide a
+real finding the day that guard changes.
+
 ## Install
 
 **As a plugin** (recommended):
@@ -134,18 +155,41 @@ Either way, restart Claude Code after a first-time install.
 | `/security-audit --deps` | Dependencies and supply chain |
 | `/security-audit --config` | IaC, containers, BaaS, headers |
 | `/security-audit --llm` | OWASP LLM Top 10 |
-| `/security-audit --diff` | Only what changed against the base branch |
+| `/security-audit --diff` | Only what changed, against the last audited commit or the base branch |
+| `/security-audit --deep` | Two independent passes over triage and the route review, Medium re-verified |
+| `/security-audit --fresh` | Ignore the prior-run ledger |
 | `/security-audit --compliance` | Adds the framework evidence appendix |
 | `/security-audit --dast <url>` | Dynamic scan, requires authorization |
 | `/security-audit --fix` | Remediate, after a report exists |
 
 Flags combine: `/security-audit --diff --compliance`. Output lands in
-`SECURITY-AUDIT-<date>.md`.
+`SECURITY-AUDIT-<date>.md`. A narrow question ("is this endpoint safe?") gets a direct
+answer from the references instead of a ten-phase audit.
 
 ## Cost
 
-`~174 tokens` added to every session. The body (~8.3k) loads only when the skill fires,
-and the reference files load only when their phase runs.
+`~144 tokens` are added to every session. `SKILL.md` is a router of about 10 KB (~3.2k
+tokens) that loads when the skill fires. Each phase's file loads when that phase starts, and
+the large references (`stack-checks`, `baas-supabase-firebase`, `compliance-mapping`) are read
+by section, so a Next.js and Postgres audit never loads the Redis or Firebase parts. Raw scanner
+output never enters context, and subagents return one JSON row per item rather than prose.
+
+Whole files read, estimated from byte counts (about 3.3 bytes per token), not tokenizer counts:
+
+| Run | 1.2.0 | 1.3.0 |
+|---|---|---|
+| A narrow question, one reference read whole | ~10–14k | ~4–9k |
+| `--secrets` | ~14.9k | ~17.9k |
+| `--code` | ~14.9k | ~16.2k |
+| `--deps` | ~13.7k | ~18.6k |
+| Full audit (Node, Supabase, LLM), every file whole | ~40.1k | ~46.2k |
+
+Narrow questions got much cheaper. Scan runs did **not**: 1.3.0 added tested suppression
+overrides with assembled commands, the run ledger, the triage contract and recon, so a scan
+loads roughly 20-35% more than 1.2.0 when every file is read whole. Reading only the sections
+that match the stack recovers part of that: about a third of `stack-checks.md` and
+`baas-supabase-firebase.md` for a Next.js, Node and Postgres app on Supabase, less for a
+broader stack.
 
 ## Scanning things you do not own
 
@@ -168,7 +212,8 @@ looking.
   in **66**. A clean report means the checks that ran found nothing — not that the
   application is secure.
 - **Results are not reproducible.** Two runs can produce two different finding sets. That
-  matters specifically for compliance evidence, and the report says so.
+  matters specifically for compliance evidence, and the report says so. With a ledger it
+  also says how many prior findings the new run re-found in unchanged code.
 - **Findings skew low and medium.** AI-assisted review has not in practice been what
   catches critical flaws in hardened code.
 - **Runtime behaviour is invisible.** A dependency that pulls its payload at install or
@@ -185,10 +230,28 @@ Longer form, with citations: [WRITEUP.md](WRITEUP.md).
 | Path | What |
 |---|---|
 | [`security-audit/SKILL.md`](security-audit/SKILL.md) | The orchestrator |
-| [`security-audit/references/`](security-audit/references/) | Eleven reference files, loaded on demand per phase |
+| [`security-audit/references/`](security-audit/references/) | Nineteen reference files, one per phase or domain, each loaded only when its phase runs |
+| [`tests/suppression-overrides.sh`](tests/suppression-overrides.sh) | Re-proves the suppression overrides against whichever scanners you have installed |
 | [`WRITEUP.md`](WRITEUP.md) | Why silence is the failure mode worth designing against |
 | [`DISTRIBUTION.md`](DISTRIBUTION.md) | Verified publishing channels and their rules |
 | [`LAUNCH.md`](LAUNCH.md) | Launch checklist |
+
+## Prior art
+
+The design borrows from work worth reading in its own right: Cloudflare's
+[security-audit-skill](https://github.com/cloudflare/security-audit-skill) (the
+confirmed / needs-validation / rejected verdicts, the boundary test, and carrying state
+between runs), [claude-mem](https://github.com/thedotmack/claude-mem) (memory between
+sessions, and loading detail only when needed), graphify (the EXTRACTED / INFERRED /
+AMBIGUOUS evidence trail), [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills)
+(rationalization and verification sections, the 500-line limit), and ponytail
+(deletion over addition). No affiliation or endorsement is implied.
+
+Cloudflare's skill is the stronger pure-LLM hunter across target types (native code, protocols,
+mobile) and ships schema-validated findings and coverage critics, which this skill does not.
+Its `SKILL.md` and README name no scanner, so it does not walk git history for committed keys or
+check dependencies against advisory databases the way scanners do. This skill is the reverse. The
+two compose.
 
 ## Contributing
 

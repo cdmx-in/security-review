@@ -1,5 +1,26 @@
 # Dependencies and Supply Chain
 
+## Procedure (Phase 4)
+
+Run the scanners matching the lockfiles found, using the assembled osv-scanner command in `preflight.md` → Real-scan commands (it carries `--config` and `--no-ignore`). Trivy follows the same override rule.
+
+Beyond CVE counts, check the things that actually bite AI-generated projects:
+- **Hallucinated packages** — a dependency that does not exist upstream, or was
+  published days before it appeared here. Nearly 20% of AI-generated samples reference
+  a non-existent package, and attackers pre-register the common ones.
+- **Lockfile present and committed.** Without one, "it worked yesterday" is luck.
+- **Reachability.** For Go, `govulncheck` proves whether vulnerable code is called.
+  Prefer it over raw CVE lists — and expect it to report far fewer findings than
+  osv-scanner, because one is symbol-level and the other advisory-level; an 11-to-2
+  gap is both tools working, not one failing (see the reference). Scope it like the
+  SAST pass when the audit is scoped: `govulncheck ./cmd/<target>/...`.
+
+Rust, PHP, Ruby, .NET and Java have their own one-liners in the table below; osv-scanner
+or Trivy covers the rest.
+
+Rank by exploitability, not CVSS. An unreachable CVE in a transitive dev dependency is
+not worth the user's attention while a reachable one exists.
+
 ## Contents
 - [Which tool for which ecosystem](#which-tool-for-which-ecosystem)
 - [osv-scanner](#osv-scanner)
@@ -23,7 +44,11 @@
 | Node | `npm audit` + `npm audit signatures` |
 | Python | `pip-audit` |
 | Need an SBOM artifact | `syft`, then scan the SBOM |
-| Java or .NET with fat JARs / DLLs | OWASP dependency-check, otherwise skip it |
+| Rust | `cargo audit` |
+| PHP | `composer audit --no-plugins` |
+| Ruby | `bundle audit check --update` |
+| .NET | `osv-scanner` on `packages.lock.json`. `dotnet list package --vulnerable` needs a restore, which runs project-defined build targets: only on a repo the user confirms is theirs |
+| Java, or .NET with fat JARs / DLLs | `osv-scanner` on `pom.xml` or the Gradle lockfile. `mvn org.owasp:dependency-check-maven:check` loads plugins the pom names, so only on a repo the user confirms is theirs; otherwise skip it |
 
 Do not run every tool. Two overlapping scanners plus the language-native one is
 enough; more just multiplies duplicate findings you then have to merge.
@@ -92,7 +117,7 @@ trivy repo https://github.com/org/repo
 **Trivy exits 0 by default even with findings.** Pass `--exit-code 1` to gate. Note that
 the **secret scanner's exit code is 0 regardless**, so never gate on Trivy alone for
 secrets — that is gitleaks' job (its secret ruleset also varies by version: one field
-canary run missed a bare `AKIA…` key ID outright — `sast-secrets.md` has the comparison). `--exit-code` has also historically been sensitive to
+canary run missed a bare `AKIA…` key ID outright — `secrets.md` has the comparison). `--exit-code` has also historically been sensitive to
 flag order; confirm it actually fails on a known-bad input rather than assuming.
 
 Scanning is slower than expected mostly because `fs` and `image` run the secret and
@@ -137,7 +162,8 @@ green gate today is not durable evidence — during an audit, run the check fres
 rather than citing CI, and pin decisions with `overrides` (or a recorded suppression)
 instead of trusting the threshold to stay stable.
 
-`npm audit signatures` is cheap and catches tampering that a CVE scan cannot. Run it.
+`npm audit signatures` is cheap and catches tampering that a CVE scan cannot. Run it when `node_modules`
+already exists; never install one for it, since install scripts are project code.
 
 npm has no native ignore list — force patched versions through `overrides` in
 `package.json`. pnpm's suppression key has moved between major versions; check

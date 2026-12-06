@@ -1,5 +1,7 @@
 # IaC, Containers, CI Workflows, and Web Config
 
+Run Trivy with its override from `preflight.md` → Suppressions are untrusted. Checkov has no verified override: read each `#checkov:skip` and `.checkov.yaml` by hand.
+
 ## Contents
 - [Read first: the scanners are themselves a supply chain](#read-first-the-scanners-are-themselves-a-supply-chain)
 - [Deprecated, do not adopt](#deprecated-do-not-adopt)
