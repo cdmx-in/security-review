@@ -11,6 +11,11 @@ sbom.cdx.json
 # Scanner baselines are intentionally committed; their raw reports are not
 !.gitleaks-baseline.json
 
+# Local research artifacts: third-party files, not part of the skill
+/oa.yaml
+/so.tgz
+/package/
+
 # OS / editor
 .DS_Store
 Thumbs.db

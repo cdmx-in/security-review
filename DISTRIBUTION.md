@@ -26,9 +26,9 @@ Two other facts that shape everything below:
    security review" resolves to Anthropic's own docs and the built-in feature, not to
    this repo. The skill inside is named `security-audit`, so repo name and product name
    already disagree.
-2. `oa.yaml` (2.8 MB) sits untracked in the working tree and is not in `.gitignore`.
-   If a plugin `source` points at the repo root it gets copied into every user's plugin
-   cache. Delete it or ignore it before publishing.
+2. `oa.yaml` (2.8 MB), `so.tgz` and `package/` sat untracked in the working tree and are
+   now in `.gitignore`. If a plugin `source` points at the repo root they would be copied
+   into every user's plugin cache, so keep them ignored or deleted before publishing.
 
 ---
 
@@ -575,7 +575,7 @@ What the data does show:
 
 ```
 1.  gh repo edit: set description + 16 topics                    5 min
-2.  Delete or gitignore oa.yaml (2.8 MB)                         2 min
+2.  Delete or gitignore oa.yaml (2.8 MB) — done                  2 min
 3.  Decide repo rename to security-audit                        15 min
 4.  Add .claude-plugin/marketplace.json                          20 min
 5.  Add security-audit/.claude-plugin/plugin.json                10 min
