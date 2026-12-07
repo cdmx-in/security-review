@@ -18,7 +18,7 @@ wrong tag fails the pull, and a right tag from a compromised registry account is
 | semgrep | 1.188.0 | `semgrep/semgrep:1.188.0` | `pip install semgrep==1.188.0` |
 | gitleaks | 8.30.1 | `ghcr.io/gitleaks/gitleaks:v8.30.1` | `brew install gitleaks`, `winget install Gitleaks.Gitleaks`, or the release binary |
 | trufflehog | 3.100.1 | `trufflesecurity/trufflehog:3.100.1` | release binary (`scoop install trufflehog`, `brew install trufflehog`) |
-| bandit | 1.9.4 | `ghcr.io/pycqa/bandit/bandit:1.9.4` | `pip install "bandit[sarif,toml]==1.9.4"` |
+| bandit | 1.9.4 | none: the upstream image is published only as `latest`, so install the pinned wheel inside `python:3.12-slim` (below) | `pip install "bandit[sarif,toml]==1.9.4"` |
 | trivy | 0.73.0 (never below 0.70) | `ghcr.io/aquasecurity/trivy:0.73.0` (GHCR only; the v0.69.5 and v0.69.6 images were malicious and the Docker Hub account was locked down) | release binary |
 | osv-scanner | 2.4.0 | `ghcr.io/google/osv-scanner:v2.4.0` | `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.4.0` |
 | gosec | 2.30.0 | `securego/gosec:2.30.0` | `go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0` |
@@ -42,7 +42,7 @@ canary through the container: an image can be broken too.
 | semgrep | `docker run --rm -v "$PWD:/src" semgrep/semgrep:1.188.0 semgrep scan --config p/security-audit /src` |
 | gitleaks | `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo` |
 | trufflehog | `docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:3.100.1 git file:///repo --no-verification` |
-| bandit | `docker run --rm -v "$PWD:/src" ghcr.io/pycqa/bandit/bandit:1.9.4 -r /src` |
+| bandit | `docker run --rm -v "$PWD:/src" python:3.12-slim sh -c 'pip install -q "bandit[sarif,toml]==1.9.4" && bandit -r /src'` (pip talks to PyPI; the image tag is a rolling minor, the tool is pinned) |
 | trivy | `docker run --rm -v "$PWD:/repo" ghcr.io/aquasecurity/trivy:0.73.0 fs --scanners vuln /repo` |
 | osv-scanner | `docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.4.0 scan source -r /src` |
 | gosec | `docker run --rm -v "$PWD:/app" -w /app securego/gosec:2.30.0 ./...` (executes `go list`: only on a repo the user confirms is theirs) |

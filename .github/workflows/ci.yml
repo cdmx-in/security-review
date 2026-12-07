@@ -46,7 +46,7 @@ jobs:
       - name: Install the newest scanners
         run: |
           pip install semgrep bandit
-          go install github.com/gitleaks/gitleaks/v8@latest
+          go install github.com/zricethezav/gitleaks/v8@latest   # the module still declares its pre-rename path
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Re-prove the suppression overrides
