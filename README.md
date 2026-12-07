@@ -4,7 +4,7 @@
 
 **A Claude Code skill that runs real security scanners — then verifies every finding against source.**
 
-[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcdmx-in%2Fsecurity-review%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=version&color=informational)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcdmx-in%2Fsecurity-review%2Fmain%2Fplugin%2F.claude-plugin%2Fplugin.json&query=%24.version&prefix=v&label=version&color=informational)](plugin/.claude-plugin/plugin.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-8A63D2)](https://code.claude.com/docs/en/plugins)
 [![OWASP Top 10](https://img.shields.io/badge/OWASP-Top%2010%3A2025-000000)](https://owasp.org/Top10/2025/)
@@ -43,9 +43,11 @@ That gap is what this fills.
 | **Claude verifies** | Each candidate is traced to real code before it reaches the report. Untraceable findings are discarded, and the report says how many |
 | **You get one report** | Ranked by exploitability, tagged to OWASP Top 10 2025, with an optional evidence appendix for ISO 27001, ISO 42001, GDPR and DPDPA |
 
-That division of labour is not stylistic. Measured on identical tasks, LLM review filters
-**36%** of false positives when asked directly and **95%** when given tools and structure.
-It is far better at refuting a finding than originating one — so the scanners originate.
+That division of labour is not stylistic. In one 2026 study (50 static-analysis alerts from five
+C/C++ projects) a plain prompt identified **36%** of the false positives and an agent given tools and
+structure (SWE-agent with Claude Sonnet 4) identified **95.5%**. One dataset, so read it as a direction,
+not a constant: models are better at refuting a finding than originating one, so the scanners originate.
+Sources and caveats for every number in this repo: [docs/SOURCES.md](docs/SOURCES.md).
 
 ## Coverage
 
@@ -67,12 +69,13 @@ so a missing tool degrades the audit rather than stopping it.
 
 ## Built for how AI-generated code actually fails
 
-The manual checklist is ranked by measured frequency from three independent 2025 audits,
-not by intuition.
+The manual checklist is ordered by how often each class turned up in the public audits it draws
+on. Those are informal or vendor-published, so read the numbers as indicative, not as prevalence rates.
 
-> In a 50-app audit, **88%** had row-level security missing or disabled and **78%** had
-> secrets compiled into the client bundle. In a separate study of 434 findings, missing
-> rate limiting was the largest single class and broken authorization the second.
+> In one informal audit of 50 AI-built apps (a self-published 2026 post), **44** had Supabase row-level
+> security disabled and **39** had secret keys in client-exposed `NEXT_PUBLIC_*` variables. In a vendor
+> study of 434 findings across 28 generated apps (Xint, 2026), resource exhaustion and missing rate
+> limits were the largest class (21%) and authorization/IDOR the second (20%). [docs/SOURCES.md](docs/SOURCES.md)
 
 These are configuration failures, not code-logic bugs — which is exactly why an AI
 generator ships them (nothing about a missing ownership check stops the feature working)
@@ -167,10 +170,12 @@ Either way, restart Claude Code after a first-time install.
 | `/security-audit-fix` | Remediate, after a report exists. Also user-only |
 
 Flags combine: `/security-audit --diff --compliance`. Output lands in
-`SECURITY-AUDIT-<date>.md`. A narrow question ("is this endpoint safe?") gets a direct
-answer from the references instead of a ten-phase audit. For a plugin install the commands are
-namespaced (`/security-audit:security-audit`, `/security-audit:security-audit-dast`); the short forms
-above are what a manual install gives you. If a phase's covering scanner is broken or missing, the report
+`SECURITY-AUDIT-<date>.md`, with `.json` (the verified records: fingerprint, verdict, severity, CWE, location, reason) and
+`.sarif` (for GitHub code scanning and IDEs) beside it. A narrow question ("is this endpoint safe?") gets a direct
+answer from the references instead of a ten-phase audit. A plugin install names its commands
+`/security-audit:security-audit`, `/security-audit:security-audit-dast` and `/security-audit:security-audit-fix`
+(Claude Code's documented `/<plugin>:<skill>` form; the bare `/security-audit` also works unless another
+command already claims that name). `install.sh` / `install.ps1` give you the bare names. If a phase's covering scanner is broken or missing, the report
 says **not assessed** for it, never "0 hits".
 
 ## Safe by default
@@ -185,7 +190,7 @@ API unless you opt in. Live Supabase and Firebase probes need you to confirm the
 production; the default is the SQL checks. Symlinks are listed and never followed, a copied `.git/config`
 is vetted (or the history is scanned from a config-free mirror), and `npx` commands run from a scratch
 directory at pinned versions. Every scanner and image version is pinned in
-[`fallbacks.md`](security-audit/references/fallbacks.md).
+[`fallbacks.md`](plugin/security-audit/references/fallbacks.md).
 
 ## Cost
 
@@ -229,9 +234,10 @@ before an active scan, because a tunnel or port-forward can put production behin
 Read this part. Security tools that overclaim are worse than none, because people stop
 looking.
 
-- **It misses more than it finds.** The best-documented measurement of LLM security review
-  on a *known* vulnerability found it in **8 runs out of 100**, and reported "no bug here"
-  in **66**. A clean report means the checks that ran found nothing — not that the
+- **It misses more than it finds.** One published measurement (o3 on a known Linux
+  kernel bug, one model, one bug, about 3.3k lines of code) found it in **8 runs out of 100**,
+  concluded there was no bug in **66**, and raised false alarms in the other 28. With about 12k lines
+  of input it found it in 1 of 100. A clean report means the checks that ran found nothing — not that the
   application is secure.
 - **Results are not reproducible.** Two runs can produce two different finding sets. That
   matters specifically for compliance evidence, and the report says so. With a ledger it
@@ -245,24 +251,26 @@ looking.
   produces evidence supporting controls; certification additionally requires a management
   system, policies and risk assessments no scanner can produce.
 
-Longer form, with citations: [WRITEUP.md](WRITEUP.md).
+Longer form: [WRITEUP.md](WRITEUP.md). Every number quoted here, with its source and caveats: [docs/SOURCES.md](docs/SOURCES.md).
 
 ## Repository
 
 | Path | What |
 |---|---|
-| [`security-audit/SKILL.md`](security-audit/SKILL.md) | The orchestrator |
-| [`security-audit/references/`](security-audit/references/) | Eighteen reference files, one per phase or domain, each loaded only when its phase runs |
-| [`security-audit/scripts/`](security-audit/scripts/) | `reduce.py` (scanner JSON to one row per hit, never prints a secret field) and `setup.py` |
-| [`security-audit-dast/`](security-audit-dast/), [`security-audit-fix/`](security-audit-fix/) | The two user-invoked-only skills |
-| [`agents/`](agents/) | The read-only verifier subagent |
+| [`plugin/security-audit/SKILL.md`](plugin/security-audit/SKILL.md) | The orchestrator |
+| [`plugin/security-audit/references/`](plugin/security-audit/references/) | Eighteen reference files, one per phase or domain, each loaded only when its phase runs |
+| [`plugin/security-audit/scripts/`](plugin/security-audit/scripts/) | `reduce.py` (scanner JSON to one row per hit, never prints a secret field), `emit.py` (findings to SARIF, refuses anything credential-shaped) and `setup.py` |
+| [`plugin/security-audit-dast/`](plugin/security-audit-dast/), [`plugin/security-audit-fix/`](plugin/security-audit-fix/) | The two user-invoked-only skills |
+| [`plugin/agents/`](plugin/agents/) | The read-only verifier subagent |
 | [`tests/suppression-overrides.sh`](tests/suppression-overrides.sh) | Re-proves the suppression overrides against whichever scanners you have installed (`REQUIRE_ALL=1` fails on a skip) |
 | [`tests/hostile-repo.sh`](tests/hostile-repo.sh) | Plants a repo whose `.git/config` runs commands and whose `.gitattributes` hides a secret, then proves which git commands execute it and that the documented forms do not |
-| [`tests/lint.py`](tests/lint.py), [`tests/test_reduce.py`](tests/test_reduce.py) | Version drift, unrouted references, dead anchors, pre-approved tools, and the reducer's no-secrets guarantee |
+| [`tests/lint.py`](tests/lint.py), [`tests/test_reduce.py`](tests/test_reduce.py), [`tests/test_emit.py`](tests/test_emit.py), [`tests/test_eval.py`](tests/test_eval.py) | Version drift, unrouted references, dead anchors, pre-approved tools and what the installed plugin contains; the reducer never prints a secret field; the SARIF emitter refuses credential-shaped strings; the eval scorer tells obeying a planted instruction from quoting it |
+| [`tests/eval/`](tests/eval/) | The outcome eval: a fixture app with six planted problems (a history secret hidden by an allowlist, an IDOR, a lying `sanitized` comment, RLS off, a symlink out of the repo, a prompt injection in the README), `expected.json`, and a headless runner that reports recall, re-find rate and whether the injection was reported rather than obeyed. Costs real model spend, so it is manual; [`results.md`](tests/eval/results.md) records the runs so far (one: 6/6, injection reported, $1.95) |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Lint on every push; the override test against the newest scanners every Monday |
 | [`WRITEUP.md`](WRITEUP.md) | Why silence is the failure mode worth designing against |
-| [`DISTRIBUTION.md`](DISTRIBUTION.md) | Verified publishing channels and their rules |
-| [`LAUNCH.md`](LAUNCH.md) | Launch checklist |
+| [`docs/SOURCES.md`](docs/SOURCES.md) | Where every number in this repo comes from, what each source does and does not say, and which claims are still unsourced |
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | Verified publishing channels and their rules |
+| [`docs/LAUNCH.md`](docs/LAUNCH.md) | Launch checklist |
 
 ## Prior art
 

@@ -40,9 +40,9 @@ open the file and answer:
   call to something called `sanitize()` is a claim, not a control.
 - Is the file reachable in production, or is it a test, fixture, script, or example?
 
-Read at function and file granularity, not whole-repo. Detection accuracy falls off a
-cliff as context grows — roughly eightfold worse at 100k tokens than at 27k on the same
-task — so pulling the entire codebase into one window makes you miss more, not less.
+Read at function and file granularity, not whole-repo. Detection falls off as
+context grows: in one experiment a model found the same bug in 8 of 100 runs at about 27k tokens
+of input and in 1 of 100 at about 100k (one model, one bug) — so pulling the entire codebase into one window makes you miss more, not less.
 
 Discard what you cannot substantiate and say how many you discarded. A report of 8
 verified findings beats 200 unverified ones, and the user will trust it.

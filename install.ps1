@@ -8,8 +8,8 @@ param([switch]$Link, [switch]$Force)
 
 $ErrorActionPreference = 'Stop'
 
-if (-not (Test-Path (Join-Path $PSScriptRoot 'security-audit'))) {
-    throw "security-audit/ not found next to this script. Run it from the repo root."
+if (-not (Test-Path (Join-Path $PSScriptRoot 'plugin/security-audit'))) {
+    throw "plugin/security-audit/ not found next to this script. Run it from the repo root."
 }
 
 $cfg = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
@@ -31,9 +31,9 @@ function Install-Item($source, $target) {
 }
 
 foreach ($s in 'security-audit', 'security-audit-dast', 'security-audit-fix') {
-    Install-Item (Join-Path $PSScriptRoot $s) (Join-Path $cfg "skills/$s")
+    Install-Item (Join-Path $PSScriptRoot "plugin/$s") (Join-Path $cfg "skills/$s")
 }
-Install-Item (Join-Path $PSScriptRoot 'agents/security-audit-verifier.md') (Join-Path $cfg 'agents/security-audit-verifier.md')
+Install-Item (Join-Path $PSScriptRoot 'plugin/agents/security-audit-verifier.md') (Join-Path $cfg 'agents/security-audit-verifier.md')
 
 Write-Host ""
 Write-Host "Installed to $cfg. Restart Claude Code, then run: /security-audit"

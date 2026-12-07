@@ -240,9 +240,10 @@ auditors ask for.
 
 ## Hallucinated packages (slopsquatting)
 
-The supply-chain risk specific to AI-generated code. A USENIX Security 2025 study over
-2.23M samples found **19.7% referenced at least one package that does not exist**, and
-critically, 43% of the hallucinated names recurred across all re-runs. That
+The supply-chain risk specific to AI-generated code. A USENIX Security 2025 study
+(Spracklen et al.) generated 576,000 code samples that recommended 2.23M packages, and **19.7% of
+those packages did not exist** (at least 5.2% for commercial models, up to 21.7% for open-source ones).
+Critically, 43% of the hallucinated packages repeated in all ten re-runs of the same prompt. That
 consistency is what makes them worth registering for an attacker: the same fake name
 gets suggested to many developers, so squatting it is reliable.
 

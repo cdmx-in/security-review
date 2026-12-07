@@ -106,10 +106,10 @@ positives when prompted directly, and **95.5%** when given tools and agentic str
 ([arXiv:2601.22952](https://arxiv.org/abs/2601.22952)). That is the largest effect size
 I found anywhere in this literature, and it is about architecture, not model choice.
 
-Meanwhile, at origination it is weak. The best-documented measurement of LLM review
-against a *known* vulnerability found it in 8 runs out of 100 and reported "no bug here"
-in 66 ([Sean Heelan on CVE-2025-37899](https://sean.heelan.io/2025/05/22/how-i-used-o3-to-find-cve-2025-37899-a-remote-zeroday-vulnerability-in-the-linux-kernels-smb-implementation/)).
-Detection also degrades sharply with context: 8/100 at 27k tokens, 1/100 at 100k. Whole
+Meanwhile, at origination it is weak. One published measurement of LLM review
+against a *known* vulnerability (o3, one Linux kernel bug, about 3.3k lines of code) found it in 8 runs
+out of 100, concluded there was no bug in 66 and raised false alarms in 28 ([Sean Heelan on CVE-2025-37899](https://sean.heelan.io/2025/05/22/how-i-used-o3-to-find-cve-2025-37899-a-remote-zeroday-vulnerability-in-the-linux-kernels-smb-implementation/)).
+In the same experiment detection fell from 8/100 at about 27k tokens of input to 1/100 at about 100k (one model, one bug, and the larger run rests on a single hit). Whole
 repository review is worse than function-level review, not better.
 
 So the division of labour is: deterministic scanners originate candidates, the model

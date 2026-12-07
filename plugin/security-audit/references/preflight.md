@@ -13,7 +13,7 @@
 
 ## Paths and variables
 
-`python -I scripts/setup.py` (in this skill's directory) does the setup below and prints `SA=` and
+`python -I "${CLAUDE_SKILL_DIR}/scripts/setup.py"` does the setup below and prints `SA=` and
 `NEUTRAL=`. By hand:
 
 ```bash
@@ -210,7 +210,10 @@ those files out, scan the copy with the same neutral config, then delete it:
 
 ```bash
 mkdir -p "$SA/dirty"
-{ git -c core.fsmonitor=false ls-files --others --exclude-standard; git -c core.fsmonitor=false diff --name-only HEAD; } \
+# modified files: through $SRC and a throwaway index, never `git diff` in the repo (its clean filters run, recon.md)
+GIT_INDEX_FILE="$SA/dirty.index" git --git-dir="$SRC" --work-tree="$PWD" read-tree HEAD
+{ git -c core.fsmonitor=false ls-files --others --exclude-standard
+  GIT_INDEX_FILE="$SA/dirty.index" git --git-dir="$SRC" --work-tree="$PWD" diff --name-only HEAD; rm -f "$SA/dirty.index"; } \
   | sort -u | tar -c -T - 2>/dev/null | tar -x -C "$SA/dirty"   # symlinks are copied as links, never followed
 find "$SA/dirty" -type l -delete
 # an untracked or modified .gitleaksignore is copied too, and a dir scan honours it (tested: 3 hits became 0)
@@ -237,8 +240,8 @@ Never open a raw scanner report in context: it is huge, and gitleaks and Truffle
 carries cleartext secrets (TruffleHog's `Raw` is unredacted, so never open
 `trufflehog.json` at all). Reduce each file in `$SA` to one row per hit (`rule ·
 path:line`; for dependencies, package, version, advisory ID, fixed-in) with
-`python -I scripts/reduce.py <gitleaks|trufflehog|semgrep|bandit|osv|trivy> "$SA/<file>.json"`
-(this skill's directory). It reads fixed fields only, so `Secret`, `Match`, `Raw` and code
+`python -I "${CLAUDE_SKILL_DIR}/scripts/reduce.py" <gitleaks|trufflehog|semgrep|bandit|osv|trivy> "$SA/<file>.json"`.
+It reads fixed fields only, so `Secret`, `Match`, `Raw` and code
 snippets cannot reach the transcript, and it copes with both shapes of semgrep `errors[].type`
 (a string, or a list such as `["PartialParsing", [...]]`). Its first line is the hit total and the top
 rules, which is where a noisy family shows up (`sast.md`); `--count` prints only the number, which is the

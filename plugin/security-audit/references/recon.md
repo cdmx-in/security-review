@@ -15,14 +15,17 @@ commands:
 
 | Command | What a hostile `.git/config` gets | Use instead |
 |---|---|---|
-| `git ls-files`, `git status`, `git diff`, `git check-ignore` | `core.fsmonitor` runs | the same command with `-c core.fsmonitor=false` |
+| `git ls-files` (listing, `--others`), `git check-ignore` | `core.fsmonitor` runs | the same command with `-c core.fsmonitor=false` |
+| `git status`, `git diff`, `git ls-files -m` | `core.fsmonitor` runs, **and** the clean filter runs whenever git must re-hash a file to decide it changed: every modified file, and any file with a racy index timestamp, so it fires only sometimes. `-c core.fsmonitor=false` does not stop it | the mirror and a throwaway index (below) |
 | `git hash-object <path>` | the path's `filter.<x>.clean` runs | `git hash-object --no-filters <path>` |
 | `git log -p`, `git show`, `git diff` with content (and gitleaks, which runs `git log -p`) | `diff.<x>.textconv` runs. No `-c` flag switches off a driver whose name the repo chose | a config-free mirror (below) |
 | `git archive` | `filter.<x>.smudge` runs, and `export-ignore` in a committed `.gitattributes` drops files | the temp-index export in `preflight.md` |
 | `git rev-parse`, `git rev-list`, `git ls-tree`, `git cat-file`, `git remote get-url` | nothing | as is |
 
-So: every index or working-tree command in this skill carries `-c core.fsmonitor=false`, whether or
-not it is written out at each mention, and only the last row is pre-approved in `allowed-tools`.
+So: every listing command in this skill carries `-c core.fsmonitor=false`, whether or not it is written
+out at each mention; "what changed in the working tree" is answered from the mirror and a throwaway index,
+never by `git status` or `git diff` against an untrusted `.git`; and only the last row is pre-approved in
+`allowed-tools`. (A trusted clone's own filters, git-lfs for one, are the user's config and may run.)
 
 **Symlinks.** A symlink makes a Read fetch a file outside the repo (`config.py -> ~/.aws/credentials`).
 
@@ -54,7 +57,8 @@ else's working copy), `.git/config` and `.git/info/attributes` are untrusted.
    `REPO="$PWD"; (cd "$SA" && git clone -q --mirror --no-local -- "$REPO" mirror.git)`.
    It carries every ref, remote-tracking included, and none of the config: the planted fsmonitor, filters
    and textconv all stayed silent in it. Re-assert the commit count against the original (`preflight.md`).
-   The working tree is then touched only by `-c core.fsmonitor=false` listings and `hash-object --no-filters`.
+   The working tree is then touched only by `-c core.fsmonitor=false` listings, `hash-object --no-filters`
+   and the modified-files form below, which reads it through the mirror's config-free view.
 3. A trusted clone still gets `-c core.fsmonitor=false` and `--no-filters`: they cost nothing.
 
 ## Detect
@@ -82,7 +86,7 @@ Determine and record:
   `/userinfo`, `/jwks`, `/.well-known/openid-configuration`. If found, `idp-auth.md` joins Phase 6a
   (full audits and `--authz`); a `--quick` run does not cover it and says so.
 - **Uncommitted work.** `git -c core.fsmonitor=false ls-files --others --exclude-standard` (untracked,
-  not ignored) and `git -c core.fsmonitor=false diff --name-only HEAD` (modified). Names only here;
+  not ignored) and the modified-files form in `preflight.md` (not a bare `git diff`). Names only here;
   Phase 2 scans their content. Ignored files that exist
   (`git -c core.fsmonitor=false ls-files --others --ignored --exclude-standard`, e.g. `.env`, `*.log`)
   are listed by name and never opened (rule 2).

@@ -3,7 +3,7 @@
 Ordered by effort-to-impact. Steps 1-2 are the ones that matter; the rest compound.
 Everything here needs your account, so the text is ready to paste rather than done.
 
-Rules research behind these choices is in `DISTRIBUTION.md`.
+Rules research behind these choices is in `DISTRIBUTION.md` (this folder).
 
 ## 0. Before anything: the About section
 
@@ -86,8 +86,8 @@ link drop. Flair: **Built with Claude Code**.
 > The fix is five lines: plant a known-vulnerable canary file and confirm the scanner
 > flags it before you believe its silence.
 >
-> The other thing that changed the design: measured on identical tasks, LLM review
-> filters 36% of false positives when asked directly and 95% with tools and structure.
+> The other thing that changed the design: in one 2026 study a plain prompt
+> identified 36% of false positives and an agent with tools and structure 95.5% (50 alerts, five C/C++ projects).
 > It is much better at refuting a finding than originating one. So scanners find, Claude
 > verifies — the reverse of how most AI security review is pitched.
 >

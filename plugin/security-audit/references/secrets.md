@@ -134,8 +134,11 @@ properly. Use `verified,unknown`.
 
 ## What the secret scanners actually score
 
-Measured on SecretBench (818 public repos, 97,479 labelled candidates, 15,084 real
-secrets). These numbers should shape how you present findings:
+The dataset is SecretBench (Basak et al., MSR 2023: 818 public repos, 97,479 candidates, 15,084 real
+secrets); the tool figures are from the follow-up comparison (Basak et al., ESEM 2023), which says
+SecretBench was itself curated with gitleaks and TruffleHog, so **those two tools' recall is inflated
+by construction**: read gitleaks' 88% as an upper bound. The TruffleHog precision and GitHub recall
+cells have not been re-checked against the paper. These numbers should shape how you present findings:
 
 | Tool | Precision | Recall |
 |---|---|---|

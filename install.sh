@@ -13,7 +13,7 @@ for a in "$@"; do
   case "$a" in --link) link=1 ;; --force) force=1 ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
 done
 
-[ -d "$here/security-audit" ] || { echo "security-audit/ not found next to this script. Run it from the repo root." >&2; exit 1; }
+[ -d "$here/plugin/security-audit" ] || { echo "plugin/security-audit/ not found next to this script. Run it from the repo root." >&2; exit 1; }
 mkdir -p "$cfg/skills" "$cfg/agents"
 
 put() { # $1 source, $2 target
@@ -24,8 +24,8 @@ put() { # $1 source, $2 target
   if [ "$link" = 1 ]; then ln -s "$1" "$2"; echo "Linked $2 -> $1"; else cp -r "$1" "$2"; echo "Copied $2"; fi
 }
 
-for s in security-audit security-audit-dast security-audit-fix; do put "$here/$s" "$cfg/skills/$s"; done
-put "$here/agents/security-audit-verifier.md" "$cfg/agents/security-audit-verifier.md"
+for s in security-audit security-audit-dast security-audit-fix; do put "$here/plugin/$s" "$cfg/skills/$s"; done
+put "$here/plugin/agents/security-audit-verifier.md" "$cfg/agents/security-audit-verifier.md"
 
 echo
 echo "Installed to $cfg. Restart Claude Code, then run: /security-audit"

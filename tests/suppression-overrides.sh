@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Re-proves the "Suppressions are untrusted" table in
-# security-audit/references/preflight.md against the scanners installed here.
+# plugin/security-audit/references/preflight.md against the scanners installed here.
 # For each vector: plant an in-repo suppression, confirm it hides a finding (the
 # premise), then confirm the documented override brings the finding back. Tools that
 # are not installed are skipped; if every tool is skipped the script fails, because a

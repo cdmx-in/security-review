@@ -18,9 +18,9 @@ every scanner in this skill.
 gap the report names, not a pass. Past about 15 routes, split the list into batches of about 10 and give each batch to a
 fresh subagent that returns rows per `triage.md` → Subagent contract; the parent does not read the handlers itself. The separate `/security-audit-dast` skill (`references/dast-and-authz.md` section 5) turns this route list into confirmed findings. When Phase 0 found an IdP or OAuth/OIDC code, also work through `idp-auth.md`: its endpoints are routes too, and the checks that matter most there are not object-level ones.
 
-Ranked by measured frequency across three independent 2025 audits: a 50-app manual
-audit, an autonomous-pentest study covering 434 issues, and GitGuardian's secrets
-telemetry. Every incident cited here is documented, not hypothetical.
+Ordered by how often each class turned up in three public sources (2025-2026): an informal
+50-app audit, a vendor study of 434 findings in 28 generated apps, and GitGuardian's secrets
+telemetry. Indicative, not prevalence rates; see `docs/SOURCES.md` in the repository. Every incident cited here is documented, not hypothetical.
 
 The pattern that matters: **almost every item is a configuration or context failure,
 not a code-logic bug.** AI generators optimise for "the feature runs", and nothing
@@ -44,7 +44,7 @@ why SAST alone misses most of them, and why this checklist is worked manually.
 
 ## 1. Missing row-level security — CRITICAL
 
-**Frequency: 88% of audited apps. 70% had it completely off.**
+**Frequency: 44 of 50 apps in one informal audit; the same post says 70% of the Lovable apps had it completely off.**
 
 Why it happens: Lovable, Bolt and v0 templates shipped with RLS disabled by default
 until mid-2025 patches. The model generates working CRUD against the public `anon`
@@ -62,7 +62,7 @@ most of the rest of an audit.
 
 ## 2. Secrets in client bundles — CRITICAL
 
-**Frequency: 78% of audited apps.**
+**Frequency: 39 of 50 apps in the same informal audit.**
 
 Why it happens: the model cannot tell a publishable key from a server-only one, so it
 prefixes everything with `NEXT_PUBLIC_` / `VITE_` / `PUBLIC_` to make it work in the
@@ -258,8 +258,8 @@ with no confirmation gate appeared in 16% of audited apps.
 
 ## 11. Hallucinated dependencies — MEDIUM
 
-19.7% of AI-generated samples reference a package that does not exist, and the same
-fake names recur consistently enough for attackers to pre-register them. Phase 4
+In one study 19.7% of the packages AI-generated code recommended did not exist, and 43% of the
+hallucinated names repeated in all ten re-runs of the same prompt, consistently enough for attackers to pre-register them. Phase 4
 covers detection.
 
 ---

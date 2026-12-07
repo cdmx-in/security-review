@@ -21,10 +21,12 @@ jobs:
           persist-credentials: false
       - run: python -I tests/lint.py
       - run: python -I tests/test_reduce.py
+      - run: python -I tests/test_emit.py
+      - run: python -I tests/test_eval.py
       - name: Every pinned image tag exists
         run: |
-          grep -ohE '`[a-z0-9.-]+(/[a-z0-9._-]+)+:v?[0-9][0-9.]*`' security-audit/references/fallbacks.md \
-              security-audit-dast/references/dast-and-authz.md | tr -d '`' | sort -u | while read -r img; do
+          grep -ohE '`[a-z0-9.-]+(/[a-z0-9._-]+)+:v?[0-9][0-9.]*`' plugin/security-audit/references/fallbacks.md \
+              plugin/security-audit-dast/references/dast-and-authz.md | tr -d '`' | sort -u | while read -r img; do
             docker manifest inspect "$img" >/dev/null && echo "ok   $img" || { echo "MISSING $img"; exit 1; }
           done
 

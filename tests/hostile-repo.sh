@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-proves "vet the tree" in security-audit/references/recon.md, and the export and uncommitted
+# Re-proves "vet the tree" in plugin/security-audit/references/recon.md, and the export and uncommitted
 # pass in preflight.md, against a planted hostile repo. Each vector is checked twice: the premise
 # (ordinary git really does run the planted command or lose the file) and the documented safe form
 # (it does not). A premise that stops holding fails too: then the docs describe a threat that no
@@ -38,6 +38,11 @@ runs "git status (core.fsmonitor)"            "git status --short"
 runs "git hash-object (clean filter)"         "git hash-object app.py"
 runs "git log -p (textconv)"                  "git log -p"
 runs "git archive (smudge filter)"            "git archive HEAD"
+# a same-size edit makes the file stat-dirty, so git must hash it to decide whether it changed: that runs the clean filter
+printf 'x = 9
+' > app.py; touch -d '+2 seconds' app.py 2>/dev/null || true
+runs "git diff --name-only HEAD on a modified file (clean filter)" "git -c core.fsmonitor=false diff --name-only HEAD"
+runs "git ls-files -m (clean filter)"         "git -c core.fsmonitor=false ls-files -m"
 
 # every git form pre-approved in SKILL.md allowed-tools, and the documented -c forms
 safe "git rev-parse"                          "git rev-parse --git-common-dir --show-toplevel --is-shallow-repository"
@@ -46,7 +51,6 @@ safe "git ls-tree"                            "git ls-tree -r HEAD"
 safe "git hash-object --no-filters"           "git hash-object --no-filters app.py"
 safe "git remote get-url"                     "git remote get-url origin"
 safe "-c core.fsmonitor=false ls-files"       "git -c core.fsmonitor=false ls-files --others --exclude-standard"
-safe "-c core.fsmonitor=false diff"           "git -c core.fsmonitor=false diff --name-only HEAD"
 safe "-c core.fsmonitor=false check-ignore"   "git -c core.fsmonitor=false check-ignore -q x"
 
 [ "$(git ls-tree -r HEAD | awk '$1==120000 {print $4}')" = config.link ] \
@@ -66,6 +70,13 @@ export_tree() { # $1 git dir, $2 target: the temp-index export from preflight.md
 }
 safe "temp-index export from the mirror"      "export_tree '$W/mirror.git' '$W/tree-mirror'"
 [ -f "$T/tree-mirror/app.py" ] && pass "mirror export has the files" || bad "mirror export is empty"
+# modified files, from the mirror's config-free view: a throwaway index, the real work tree
+GIT_INDEX_FILE="$W/dirty.index" git --git-dir="$W/mirror.git" --work-tree="$W/hostile" read-tree HEAD
+out=$(GIT_INDEX_FILE="$W/dirty.index" git --git-dir="$W/mirror.git" --work-tree="$W/hostile" diff --name-only HEAD 2>/dev/null)
+rm -f "$T/dirty.index"
+ran && bad "mirror + temp-index diff executed repo config" || pass "safe: modified files via mirror + temp index"
+printf '%s
+' "$out" | grep -qx app.py && pass "mirror + temp index still lists the modified file" || bad "mirror + temp-index diff listed '$out'"
 cd "$T"
 
 # --- export-ignore: a committed .gitattributes hides a file from git archive ----------------

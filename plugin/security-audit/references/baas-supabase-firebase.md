@@ -1,7 +1,7 @@
 # Supabase and Firebase Security Verification
 
 The highest-value check in this skill. Row-level security missing or disabled appeared
-in 88% of audited AI-built apps, and it is what turned a public key into a full data
+in 44 of the 50 AI-built apps in one informal audit, and it is what turned a public key into a full data
 breach in every documented incident.
 
 Verify enforcement. Never accept "RLS is enabled" as an answer — enabled with a

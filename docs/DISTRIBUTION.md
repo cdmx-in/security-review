@@ -2,6 +2,11 @@
 
 Ordered by effort-to-impact. Cheapest and highest impact first.
 
+> **Layout note (2026-12-07).** The plugin now lives in `plugin/` (manifest at
+> `plugin/.claude-plugin/plugin.json`, marketplace `source: "./plugin"`), and this file and
+> `LAUNCH.md` sit in `docs/` so they are not copied into every install. Paths below that say
+> `security-audit/` or a repo-root plugin predate that move; the channel rules themselves are unchanged.
+
 Verification status is marked inline. `VERIFIED` means I read it on the source page or
 parsed the actual file. `UNVERIFIED` means I did not confirm it and it must be checked
 before acting on it.

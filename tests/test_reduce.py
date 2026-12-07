@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "security-audit", "scripts", "reduce.py")
+SCRIPT = os.path.join(HERE, "..", "plugin", "security-audit", "scripts", "reduce.py")
 S = "SENTINEL_SECRET_VALUE_123"  # must never appear in any output
 
 CASES = {

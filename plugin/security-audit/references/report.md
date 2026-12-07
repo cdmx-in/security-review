@@ -4,7 +4,7 @@
 
 Get today's date from the environment (`date +%F`, or PowerShell
 `Get-Date -Format yyyy-MM-dd`) rather than guessing it. **Where it goes:** the project root
-by default, or `--out <dir>` when given. In the project root, add `SECURITY-AUDIT-*.md` to
+by default, or `--out <dir>` when given. In the project root, add `/SECURITY-AUDIT-????-??-??*` (anchored and dated: on a case-insensitive filesystem a bare `SECURITY-AUDIT-*.md` also ignores a file named `security-audit-verifier.md`) to
 `.gitignore` **before** writing — the report is a map of live vulnerabilities and must
 never be committed to a repo that may be public. With `--out <dir>`, resolve the directory
 (`realpath`); outside the repo root, leave `.gitignore` alone (on a shared or dirty tree an
@@ -17,10 +17,11 @@ In this order:
 
 1. Diff this run's verified findings against the ledger (`references/ledger.md`) and
    write the report from them.
-2. Write the ledger. It lives outside the repo; a directory that is not a git repo has
+2. Write the machine-readable copy beside it (below).
+3. Write the ledger. It lives outside the repo; a directory that is not a git repo has
    none.
-3. Delete `$TMP/security-audit/`.
-4. Reply in chat with a pointer to the report, not a copy of it.
+4. Delete `$TMP/security-audit/`.
+5. Reply in chat with a pointer to the report, not a copy of it.
 
 Every report carries the Limitations section. `--compliance` appends the evidence
 appendix.
@@ -28,6 +29,26 @@ appendix.
 Read at the start of Phase 9. Write `SECURITY-AUDIT-<YYYY-MM-DD>.md` in the project
 root (or the `--out` directory), from the verified records of Phase 8 and the ledger delta
 (`references/ledger.md`), so the prose cannot drift from the data.
+
+## Machine-readable output
+
+Beside the markdown, write `SECURITY-AUDIT-<date>.json` (the records the report was written from) and
+`SECURITY-AUDIT-<date>.sarif` (what GitHub code scanning, IDEs and CI gates read). One array, one object
+per finding or needs-validation item, from the same verified records as the prose:
+
+```json
+{"fp":"A01|src/api/orders.js|GET /api/orders/:id","title":"Order read has no owner check","v":"confirmed",
+ "sev":"High","at":"src/api/orders.js:42","cwe":"CWE-639","owasp":"A01:2025","why":"any logged-in user reads any order by id"}
+```
+
+`v` is `confirmed`, `ambiguous` (`sev` provisional) or `needs_validation` (no `sev`). `at` is repo-relative
+`path:line`, never absolute. `cwe` and `owasp` are optional but wanted: SARIF groups results by CWE, falling
+back to the OWASP class in `fp`. Then
+`python -I "${CLAUDE_SKILL_DIR}/scripts/emit.py" SECURITY-AUDIT-<date>.json SECURITY-AUDIT-<date>.sarif`.
+It refuses, writes nothing and exits 2 on a malformed record, an absolute or `..` path, or any string
+shaped like a credential (rule 1): fix the record, never the check. Rejected candidates are not
+emitted, same as the ledger. Both files go wherever the report goes (`--out` included) and are covered by
+the same `.gitignore` entry.
 
 ## Template
 
@@ -100,8 +121,9 @@ clean scan means no vulnerabilities.
 Not a disclaimer at the bottom; a section the user reads, because the numbers are not
 intuitive.
 
-- **This misses more than it finds.** The best-documented measurement of LLM review on
-  a known vulnerability found it in 8 runs out of 100 and reported "no bug here" in 66.
+- **This misses more than it finds.** One published measurement of LLM review on a
+  known vulnerability (o3, a single kernel bug, about 3.3k lines of code) found it in 8 runs out of 100,
+  concluded there was no bug in 66 and raised false alarms in 28.
   Scanners cover their own rule sets and nothing beyond. A clean report means the
   checks that ran found nothing; it is not evidence the application is secure, and it
   must never be summarised as one.
@@ -138,5 +160,6 @@ Before the final reply, each box needs evidence, not recollection:
 - [ ] Every confirmed finding cites `file:line` and its exploit path; hardening has no severity
 - [ ] The report and ledger contain no key-shaped strings (Grep `AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|sk_live_[0-9A-Za-z]{20}|-----BEGIN [A-Z ]*PRIVATE KEY`; the 4-character prefixes the report is allowed to show must not match)
 - [ ] In the project root: `git -c core.fsmonitor=false check-ignore SECURITY-AUDIT-<date>.md` succeeds. With `--out` outside the repo: `git -c core.fsmonitor=false status --short` shows this run changed nothing. Either way `$TMP/security-audit/` is gone
+- [ ] `emit.py` exited 0 and its result count equals the findings plus needs-validation items in the report
 - [ ] No phase reads "0 hits" or "clean" where the coverage gate says not assessed
 - [ ] The ledger sits outside the repo; Coverage says what did not run; Limitations is present

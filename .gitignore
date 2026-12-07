@@ -1,5 +1,6 @@
 # Audit output — a map of live vulnerabilities, never commit it
-SECURITY-AUDIT-*.md
+/SECURITY-AUDIT-????-??-??*.md
+/SECURITY-AUDIT-????-??-??*.json
 *.sarif
 *.sarif.json
 gitleaks-report.json

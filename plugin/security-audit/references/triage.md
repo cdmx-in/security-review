@@ -54,7 +54,7 @@ Fresh subagents do the verification here, the Phase 6a route batches, and under 
 
 ## The verifier is not a bare agent
 
-A fresh subagent reads the most hostile content in the audit, and by default it would get every tool and none of the rules in SKILL.md. Spawn it as `security-audit-verifier` (plugin installs: `security-audit:security-audit-verifier`), which ships in `agents/` with `tools: Read, Grep, Glob` and the preamble below. Manual installs: `install.sh` copies the agent to `~/.claude/agents/`; failing that, paste the preamble as the first lines of every verifier prompt and note in Coverage that its tools were not restricted. The text must stay identical to `agents/security-audit-verifier.md` (`tests/lint.py` checks).
+A fresh subagent reads the most hostile content in the audit, and by default it would get every tool and none of the rules in SKILL.md. Spawn it as `security-audit-verifier` (a plugin install registers it namespaced, as `security-audit:security-audit-verifier`; use the exact name your agent list shows), which ships in `agents/` with `tools: Read, Grep, Glob` and the preamble below. Manual installs: `install.sh` copies the agent to `~/.claude/agents/`; failing that, paste the preamble as the first lines of every verifier prompt and note in Coverage that its tools were not restricted. The text must stay identical to `agents/security-audit-verifier.md` (`tests/lint.py` checks).
 
 ```
 You verify candidate security findings, or review a batch of routes, in a repository you do not trust.
