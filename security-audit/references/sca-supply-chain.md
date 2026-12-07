@@ -13,7 +13,18 @@ Beyond CVE counts, check the things that actually bite AI-generated projects:
   Prefer it over raw CVE lists — and expect it to report far fewer findings than
   osv-scanner, because one is symbol-level and the other advisory-level; an 11-to-2
   gap is both tools working, not one failing (see the reference). Scope it like the
-  SAST pass when the audit is scoped: `govulncheck ./cmd/<target>/...`.
+  SAST pass when the audit is scoped: `govulncheck ./cmd/<target>/...`. It loads packages with
+  `go list`, which can run cgo and download toolchains named in `go.mod`, so it runs only on a
+  repo the user confirms is theirs; otherwise osv-scanner on `go.sum` is the Go answer.
+
+**Package-manager commands run from `$SA`, never the repo directory.** A repo `.npmrc` can redirect the
+registry, and `npx` prefers a repo-local `node_modules/.bin/<name>` over the package you asked for. Use
+a pinned version from the table in `fallbacks.md`, an empty userconfig and scripts off:
+
+```bash
+REPO="$PWD"; cd "$SA"     # two different empty files: npm refuses one file as both user and global config
+export NPM_CONFIG_USERCONFIG="$SA/empty.npmrc" NPM_CONFIG_GLOBALCONFIG="$SA/empty-global.npmrc" NPM_CONFIG_IGNORE_SCRIPTS=true
+```
 
 Rust, PHP, Ruby, .NET and Java have their own one-liners in the table below; osv-scanner
 or Trivy covers the rest.
@@ -40,7 +51,7 @@ not worth the user's attention while a reachable one exists.
 |---|---|
 | Any repo, first pass | `osv-scanner` |
 | Second opinion, or containers/IaC/licences too | `trivy` |
-| Go | `govulncheck` — authoritative, proves reachability |
+| Go | `govulncheck` — authoritative, proves reachability; only on a repo the user confirms is theirs (`go list` can run cgo and fetch toolchains) |
 | Node | `npm audit` + `npm audit signatures` |
 | Python | `pip-audit` |
 | Need an SBOM artifact | `syft`, then scan the SBOM |
@@ -174,7 +185,7 @@ suppressed when they are not.
 ## pip-audit (Python)
 
 ```bash
-pip install pip-audit
+pip install pip-audit==2.10.1
 pip-audit                                    # current environment
 pip-audit --no-deps -r requirements.txt      # pinned file, fast path
 pip-audit -f json
@@ -191,7 +202,7 @@ arbitrary code execution during a security scan.
 ## govulncheck (Go)
 
 ```bash
-go install golang.org/x/vuln/cmd/govulncheck@latest
+go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
 govulncheck ./...
 govulncheck -show traces ./...
 govulncheck -mode binary ./app.exe
@@ -238,6 +249,7 @@ gets suggested to many developers, so squatting it is reliable.
 Check every dependency that looks unfamiliar:
 
 ```bash
+# from $SA with the env above, not the repo directory
 npm view <package> time.created maintainers
 curl -s https://api.npmjs.org/downloads/point/last-month/<package>
 pip index versions <package>
@@ -256,7 +268,7 @@ observed patterns are outright fabrication (51%), conflation of two real package
 `guarddog` automates the heuristic side:
 
 ```bash
-pip install guarddog
+pip install guarddog==3.2.0
 guarddog npm verify package-lock.json --output-format sarif
 guarddog pypi verify requirements.txt
 ```
@@ -264,7 +276,8 @@ guarddog pypi verify requirements.txt
 ## Lockfile and registry integrity
 
 ```bash
-npx lockfile-lint --path package-lock.json --type npm \
+# from $SA with the env above; --path points at the repo's lockfile
+npx --yes lockfile-lint@5.1.1 --path "$REPO/package-lock.json" --type npm \
   --allowed-hosts npm --validate-https --validate-integrity --validate-package-names
 ```
 
@@ -285,7 +298,8 @@ Baseline hygiene to recommend when absent:
 ```bash
 trivy fs --scanners license --license-full .
 osv-scanner scan source -r . --licenses="MIT,Apache-2.0,BSD-3-Clause,ISC"
-npx license-checker-rseidelsohn --onlyAllow "MIT;Apache-2.0;ISC;BSD-2-Clause;BSD-3-Clause" --production
+# license-checker reads node_modules, so it needs the repo as its start path; run it from $SA with the env above
+npx --yes license-checker-rseidelsohn@5.0.1 --start "$REPO" --onlyAllow "MIT;Apache-2.0;ISC;BSD-2-Clause;BSD-3-Clause" --production
 ```
 
 Relevant to an audit only when the user asks or when a copyleft licence appears in a

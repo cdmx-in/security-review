@@ -26,7 +26,7 @@ Order of operations:
    `.next/`, `build/`) — this is where client-exposed keys actually surface. A hit
    here is a client-exposure finding, not a repo-history leak; do not mix the two.
 3. **`.gitignore` hygiene** — a tracked `.env` is a finding:
-   `git ls-files | grep -E "\.env($|\.)" | grep -vE "\.(example|sample|template|dist)$"`.
+   `git -c core.fsmonitor=false ls-files | grep -E "\.env($|\.)" | grep -vE "\.(example|sample|template|dist)$"`.
    The second filter matters: `.env.example` is legitimately committed, and flagging it
    is a false positive in a skill whose whole pitch is eliminating those.
 
@@ -93,11 +93,19 @@ before trusting a quiet gitleaks result on a repo that has its own config.
 ## Secret scanning — TruffleHog
 
 The differentiator is verification: it calls the credential's API to check whether it
-is still live. That takes findings from "looks like a key" to "this key works right now".
+is still live. That takes findings from "looks like a key" to "this key works right now",
+and it does so by **sending every credential it finds to that provider's API**, and some
+detectors also call URLs found in the repo (not tested which). So it is **off by default
+in an audit**: run `--no-verification` and treat TruffleHog as a second pattern engine.
+Turn verification on only when the user says yes to that specific cost, and say in Coverage
+that it ran.
 
 ```bash
-# Full history, verified and unknown results, JSON out
-trufflehog git file://. --results=verified,unknown --json > "$SA/trufflehog.json"   # Raw is cleartext: never print or open it
+# Default: full history, no network calls to providers, JSON out
+trufflehog git file://. --no-verification --json > "$SA/trufflehog.json"   # Raw is cleartext: never print or open it
+
+# Opt-in only, after the user agrees credentials may be sent to provider APIs:
+trufflehog git file://. --results=verified,unknown --json > "$SA/trufflehog.json"
 
 # Gate a pipeline on it
 trufflehog git file://. --results=verified --fail
@@ -120,9 +128,9 @@ Two gotchas: it clones local repos to a temp directory before scanning unless yo
 `--trust-local-git-config` (trusted repos only), and it exits 0 on an invalid
 `--since-commit` rather than erroring.
 
-Do not scan with `--results=verified` alone during an audit. A revoked-but-real
-historical secret still tells you a credential leaked and was never rotated properly.
-Use `verified,unknown`.
+With verification opted in, do not scan with `--results=verified` alone during an audit. A
+revoked-but-real historical secret still tells you a credential leaked and was never rotated
+properly. Use `verified,unknown`.
 
 ## What the secret scanners actually score
 
@@ -214,15 +222,20 @@ scanner-verified, and verify each by reading the code.
 **Use the Grep tool with `output_mode: "files_with_matches"` for the secret patterns
 below.** Content mode prints the whole matching line, which puts the complete
 credential into context and the transcript, exactly what rule 1 forbids. Get the file
-list first, then read only enough to classify the key type.
+list first, then read only enough to classify the key type. No Grep tool in this session:
+`grep -rlEI --exclude-dir=.git --exclude-dir=node_modules '<pattern>' .` prints file names only
+(`-I` skips binaries); never add `-n` or `-o`.
 
 ```bash
-# Client-exposed secrets — the most common critical finding in AI-generated apps
-NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)
+# Client-exposed secrets — the most common critical finding in AI-generated apps.
+# The prefix depends on the bundler: Next.js NEXT_PUBLIC_, Vite VITE_, CRA REACT_APP_, Expo EXPO_PUBLIC_,
+# SvelteKit/Astro PUBLIC_, Gatsby GATSBY_, Nuxt NUXT_PUBLIC_. \b keeps INVITE_ from matching VITE_.
+\b(NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|PUBLIC|GATSBY|NUXT_PUBLIC)_[A-Z0-9_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)
+# PUBLIC_KEY / PUBLIC_*_KEY is usually an actual public key: read the name before calling it a finding.
 (sk_live_|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)
 
 # Run the same patterns against dist/, .next/ and build/ — this is where they become public
 
 # .env tracked by git
-git ls-files | grep -E "\.env($|\.)"
+git -c core.fsmonitor=false ls-files | grep -E "\.env($|\.)"
 ```

@@ -4,7 +4,8 @@
 # For each vector: plant an in-repo suppression, confirm it hides a finding (the
 # premise), then confirm the documented override brings the finding back. Tools that
 # are not installed are skipped; if every tool is skipped the script fails, because a
-# check that ran nothing proves nothing. Exits 1 when a premise or override stops
+# check that ran nothing proves nothing. REQUIRE_ALL=1 (CI) makes any skip a failure too.
+# Exits 1 when a premise or override stops
 # holding, which is how a renamed flag shows up instead of failing silently in an audit.
 # Network: osv-scanner sends requests==2.19.1 to osv.dev; nothing else leaves the machine.
 set -u
@@ -15,7 +16,7 @@ mkdir neutral; printf '[extend]\nuseDefault = true\n' > neutral/gitleaks.toml; :
 fail=0; ran=0
 pass() { ran=$((ran+1)); echo "PASS  $1"; }
 bad()  { ran=$((ran+1)); echo "FAIL  $1"; fail=1; }
-skip() { echo "SKIP  $1"; }
+skip() { echo "SKIP  $1"; [ "${REQUIRE_ALL:-}" = 1 ] && fail=1; return 0; }  # REQUIRE_ALL=1: a skipped tool fails (CI)
 have() { command -v "$1" >/dev/null 2>&1; }
 g() { git -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 count()   { grep -oE "leaks found: [0-9]+|no leaks found" | grep -oE "[0-9]+$|no leaks" | head -1; }
@@ -40,7 +41,7 @@ if have gitleaks && have git; then
   mk gl2; (cd gl2 && gitleaks git --no-banner --redact --report-format json --report-path ../fp.json . >/dev/null 2>&1)
   grep -o '"Fingerprint": *"[^"]*"' fp.json | head -1 | sed 's/.*: *"//; s/"$//' > gl2/.gitleaksignore; hide_commit gl2
   check ".gitleaksignore" gl2
-  mk gl3; sed -i 's/$/  # gitleaks:allow/' gl3/app.py; hide_commit gl3
+  mk gl3; sed 's/$/  # gitleaks:allow/' gl3/app.py > gl3/app.tmp && mv gl3/app.tmp gl3/app.py; hide_commit gl3  # no sed -i: BSD sed differs
   # inline allow hides only the new line; the base commit still leaks, so assert on the delta
   o_plain=$(gl_plain gl3); o_over=$(gl_over gl3)
   [ "${o_over:-0}" -gt "$( [ "$o_plain" = "no leaks" ] && echo 0 || echo "$o_plain")" ] \

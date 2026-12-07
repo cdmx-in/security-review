@@ -183,7 +183,7 @@ its own documentation says not to use it. BFG Repo-Cleaner remains a reasonable
 alternative for the simple "delete this file everywhere" case.
 
 ```bash
-pip install git-filter-repo
+pip install git-filter-repo==2.47.0
 git filter-repo --path .env --invert-paths
 git push --force --all
 git push --force --tags

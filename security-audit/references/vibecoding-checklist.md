@@ -16,7 +16,7 @@ every scanner in this skill.
 
 **Count the units.** Record `routes: <enumerated>/<checked>` and carry it into Coverage. A route nobody checked is a
 gap the report names, not a pass. Past about 15 routes, split the list into batches of about 10 and give each batch to a
-fresh subagent that returns rows per `triage.md` → Subagent contract; the parent does not read the handlers itself. With `--dast`, `dast-and-authz.md` section 5 turns this route list into confirmed findings.
+fresh subagent that returns rows per `triage.md` → Subagent contract; the parent does not read the handlers itself. The separate `/security-audit-dast` skill (`references/dast-and-authz.md` section 5) turns this route list into confirmed findings. When Phase 0 found an IdP or OAuth/OIDC code, also work through `idp-auth.md`: its endpoints are routes too, and the checks that matter most there are not object-level ones.
 
 Ranked by measured frequency across three independent 2025 audits: a 50-app manual
 audit, an autonomous-pentest study covering 434 issues, and GitGuardian's secrets
@@ -74,7 +74,7 @@ way. Combined with item 1, an exposed anon key plus absent RLS returns every row
 every table to anyone who opens devtools.
 
 ```bash
-grep -rE "NEXT_PUBLIC_[A-Z_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)" .
+grep -rlEI "\b(NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|PUBLIC|GATSBY|NUXT_PUBLIC)_[A-Z0-9_]*(KEY|SECRET|TOKEN|PASSWORD|SERVICE)" .   # names only, \b: INVITE_ is not VITE_
 ```
 
 Only `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (and

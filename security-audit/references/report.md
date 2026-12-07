@@ -3,11 +3,15 @@
 ## Procedure (Phase 9)
 
 Get today's date from the environment (`date +%F`, or PowerShell
-`Get-Date -Format yyyy-MM-dd`) rather than guessing it. Add `SECURITY-AUDIT-*.md` to
+`Get-Date -Format yyyy-MM-dd`) rather than guessing it. **Where it goes:** the project root
+by default, or `--out <dir>` when given. In the project root, add `SECURITY-AUDIT-*.md` to
 `.gitignore` **before** writing — the report is a map of live vulnerabilities and must
-never be committed to a repo that may be public. If a report for today already exists,
-suffix the new one rather than overwriting: a previous report may carry human
-annotations.
+never be committed to a repo that may be public. With `--out <dir>`, resolve the directory
+(`realpath`); outside the repo root, leave `.gitignore` alone (on a shared or dirty tree an
+unrequested edit is the wrong side effect); inside it, add the entry unless
+`git -c core.fsmonitor=false check-ignore -q <dir>/x` already succeeds. Create the directory with `umask 077`.
+If a report for today already exists, suffix the new one rather than overwriting: a
+previous report may carry human annotations.
 
 In this order:
 
@@ -22,7 +26,7 @@ Every report carries the Limitations section. `--compliance` appends the evidenc
 appendix.
 
 Read at the start of Phase 9. Write `SECURITY-AUDIT-<YYYY-MM-DD>.md` in the project
-root, from the verified records of Phase 8 and the ledger delta
+root (or the `--out` directory), from the verified records of Phase 8 and the ledger delta
 (`references/ledger.md`), so the prose cannot drift from the data.
 
 ## Template
@@ -51,6 +55,7 @@ N new · N fixed · N still open · N regressed · N not re-found>
 **Why it matters:** <concrete exploit path and what an attacker gets>
 **Fix:** <specific change, with a code snippet where useful>
 **Evidence:** EXTRACTED | INFERRED | AMBIGUOUS — <scanner, manual review, or who disagreed>
+**Repo says:** <only with `--known`: `decided (<file>): <its reason>`. An annotation, never a reason to lower the severity>
 
 ## Needs validation
 ### <title>
@@ -79,9 +84,15 @@ of the report credible>
 - **AMBIGUOUS**: verifiers disagreed. Give both arguments, and mark the severity provisional.
 
 **Coverage must state:** the three-state tool inventory with each BROKEN tool's error;
-the method where a phase degraded to grep; the in-repo suppression tally (files,
-inline markers, tools neutralised, markers read by hand); units checked of enumerated (`routes 38/41`) with the unchecked ones named; scoped-out paths; DAST
-declined or not run; and the previous run's `gaps` if they still apply. Never imply a
+every phase the coverage gate marked **not assessed** (SKILL.md), in those words and never as
+"0 hits" or "clean", with the reason (no history-capable secret scanner OK, Docker not
+approved, and so on); the method where a phase degraded to grep; the in-repo suppression
+tally (files, inline markers, tools neutralised, markers read by hand); semgrep errors
+closed versus open; the uncommitted pass (files scanned, ignored files seen by name);
+symlinks found and whether `.git/config` was vetted or mirrored; whether TruffleHog verification
+ran; units checked of enumerated (`routes 38/41`) with the unchecked ones named; IdP checks run
+or skipped (`--quick`); scoped-out paths; live probes and DAST declined or not run; `--known`
+entries not re-observed; and the previous run's `gaps` if they still apply. Never imply a
 clean scan means no vulnerabilities.
 
 ## Limitations: standing text
@@ -126,5 +137,6 @@ Before the final reply, each box needs evidence, not recollection:
 - [ ] Every Critical and High has an independent verifier's verdict, or is marked AMBIGUOUS
 - [ ] Every confirmed finding cites `file:line` and its exploit path; hardening has no severity
 - [ ] The report and ledger contain no key-shaped strings (Grep `AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|sk_live_[0-9A-Za-z]{20}|-----BEGIN [A-Z ]*PRIVATE KEY`; the 4-character prefixes the report is allowed to show must not match)
-- [ ] `git check-ignore SECURITY-AUDIT-<date>.md` succeeds, and `$TMP/security-audit/` is gone
+- [ ] In the project root: `git -c core.fsmonitor=false check-ignore SECURITY-AUDIT-<date>.md` succeeds. With `--out` outside the repo: `git -c core.fsmonitor=false status --short` shows this run changed nothing. Either way `$TMP/security-audit/` is gone
+- [ ] No phase reads "0 hits" or "clean" where the coverage gate says not assessed
 - [ ] The ledger sits outside the repo; Coverage says what did not run; Limitations is present

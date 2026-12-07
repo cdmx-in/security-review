@@ -158,18 +158,40 @@ Either way, restart Claude Code after a first-time install.
 | `/security-audit --diff` | Only what changed, against the last audited commit or the base branch |
 | `/security-audit --deep` | Two independent passes over triage and the route review, Medium re-verified |
 | `/security-audit --fresh` | Ignore the prior-run ledger |
+| `/security-audit --authz` | Route and object-level authorization review, plus OAuth/OIDC checks when the repo is or uses an IdP |
 | `/security-audit --compliance` | Adds the framework evidence appendix |
-| `/security-audit --dast <url>` | Dynamic scan, requires authorization |
-| `/security-audit --fix` | Remediate, after a report exists |
+| `/security-audit --out <dir>` | Write the report there, not into the repo; `.gitignore` is left alone |
+| `/security-audit --known <file>` | Read a decisions file as labelled context after triage; it annotates findings and never suppresses one |
+| `/security-audit --allow-docker` | Pre-approve pulling the pinned scanner images for any broken or missing tool |
+| `/security-audit-dast <url>` | Dynamic scan. A separate skill only you can start; requires authorization |
+| `/security-audit-fix` | Remediate, after a report exists. Also user-only |
 
 Flags combine: `/security-audit --diff --compliance`. Output lands in
 `SECURITY-AUDIT-<date>.md`. A narrow question ("is this endpoint safe?") gets a direct
-answer from the references instead of a ten-phase audit.
+answer from the references instead of a ten-phase audit. For a plugin install the commands are
+namespaced (`/security-audit:security-audit`, `/security-audit:security-audit-dast`); the short forms
+above are what a manual install gives you. If a phase's covering scanner is broken or missing, the report
+says **not assessed** for it, never "0 hits".
+
+## Safe by default
+
+The audit reads hostile input, so its permissions are narrow. `allowed-tools` pre-approves only the
+scanners and read-only git queries: no `Edit`, no `WebFetch`, no `WebSearch`, no open `Bash`. Everything
+else (`npm`, `docker`, `curl`, the helper scripts) prompts you. `--fix` and `--dast` are separate skills
+marked `disable-model-invocation`, so "is this safe to ship?" cannot start an active scan or edit your code.
+Verification subagents are the shipped `security-audit-verifier` agent: `Read`, `Grep`, `Glob` and a fixed
+untrusted-repo preamble. TruffleHog runs with `--no-verification`, so no credential is sent to a provider
+API unless you opt in. Live Supabase and Firebase probes need you to confirm the project is yours and not
+production; the default is the SQL checks. Symlinks are listed and never followed, a copied `.git/config`
+is vetted (or the history is scanned from a config-free mirror), and `npx` commands run from a scratch
+directory at pinned versions. Every scanner and image version is pinned in
+[`fallbacks.md`](security-audit/references/fallbacks.md).
 
 ## Cost
 
 `~144 tokens` are added to every session. `SKILL.md` is a router of about 10 KB (~3.2k
-tokens) that loads when the skill fires. Each phase's file loads when that phase starts, and
+tokens) that loads when the skill fires. (Since the hardening pass it is about 15 KB, ~4.6k tokens, and the
+table below has not been re-measured.) Each phase's file loads when that phase starts, and
 the large references (`stack-checks`, `baas-supabase-firebase`, `compliance-mapping`) are read
 by section, so a Next.js and Postgres audit never loads the Redis or Firebase parts. Raw scanner
 output never enters context, and subagents return one JSON row per item rather than prose.
@@ -230,8 +252,14 @@ Longer form, with citations: [WRITEUP.md](WRITEUP.md).
 | Path | What |
 |---|---|
 | [`security-audit/SKILL.md`](security-audit/SKILL.md) | The orchestrator |
-| [`security-audit/references/`](security-audit/references/) | Nineteen reference files, one per phase or domain, each loaded only when its phase runs |
-| [`tests/suppression-overrides.sh`](tests/suppression-overrides.sh) | Re-proves the suppression overrides against whichever scanners you have installed |
+| [`security-audit/references/`](security-audit/references/) | Eighteen reference files, one per phase or domain, each loaded only when its phase runs |
+| [`security-audit/scripts/`](security-audit/scripts/) | `reduce.py` (scanner JSON to one row per hit, never prints a secret field) and `setup.py` |
+| [`security-audit-dast/`](security-audit-dast/), [`security-audit-fix/`](security-audit-fix/) | The two user-invoked-only skills |
+| [`agents/`](agents/) | The read-only verifier subagent |
+| [`tests/suppression-overrides.sh`](tests/suppression-overrides.sh) | Re-proves the suppression overrides against whichever scanners you have installed (`REQUIRE_ALL=1` fails on a skip) |
+| [`tests/hostile-repo.sh`](tests/hostile-repo.sh) | Plants a repo whose `.git/config` runs commands and whose `.gitattributes` hides a secret, then proves which git commands execute it and that the documented forms do not |
+| [`tests/lint.py`](tests/lint.py), [`tests/test_reduce.py`](tests/test_reduce.py) | Version drift, unrouted references, dead anchors, pre-approved tools, and the reducer's no-secrets guarantee |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Lint on every push; the override test against the newest scanners every Monday |
 | [`WRITEUP.md`](WRITEUP.md) | Why silence is the failure mode worth designing against |
 | [`DISTRIBUTION.md`](DISTRIBUTION.md) | Verified publishing channels and their rules |
 | [`LAUNCH.md`](LAUNCH.md) | Launch checklist |

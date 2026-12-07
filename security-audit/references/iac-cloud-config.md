@@ -46,7 +46,7 @@ the pinning practice described below.
 - **Terrascan** — repository archived by Tenable in November 2025, read-only.
 - **ScoutSuite** — last release May 2024. Use Prowler.
 - **observatory-cli** (npm) — dead; the v1 API shut down in October 2024. Use
-  `npx @mdn/mdn-http-observatory` instead.
+  `npx --yes @mdn/mdn-http-observatory@1.7.2` (from `$SA`) instead.
 
 ## IaC scanning
 
@@ -236,7 +236,7 @@ docker run --rm -it ghcr.io/testssl/testssl.sh https://example.com
 The Windows-native alternative is sslyze, which is pure pip and needs no WSL:
 
 ```powershell
-pip install --upgrade sslyze
+pip install sslyze==7.0.1
 python -m sslyze --json_out=scan.json example.com:443
 ```
 

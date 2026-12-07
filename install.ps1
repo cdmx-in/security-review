@@ -1,36 +1,40 @@
-# Installs the security-audit skill into ~/.claude/skills/
-# Usage: ./install.ps1            copy (default)
-#        ./install.ps1 -Link      symlink, so git pull updates the skill
+# Installs the security-audit skills and the verifier agent into ~/.claude
+# (or $env:CLAUDE_CONFIG_DIR when set).
+# Usage: ./install.ps1 [-Link] [-Force]
+#   -Link   symlink, so git pull updates the skills
+#   -Force  replace an existing install; without it an existing one is left alone
 
-param([switch]$Link)
+param([switch]$Link, [switch]$Force)
 
 $ErrorActionPreference = 'Stop'
 
-$source = Join-Path $PSScriptRoot 'security-audit'
-$skillsDir = Join-Path $HOME '.claude/skills'
-$target = Join-Path $skillsDir 'security-audit'
-
-if (-not (Test-Path $source)) {
+if (-not (Test-Path (Join-Path $PSScriptRoot 'security-audit'))) {
     throw "security-audit/ not found next to this script. Run it from the repo root."
 }
 
-if (-not (Test-Path $skillsDir)) {
-    New-Item -ItemType Directory -Path $skillsDir -Force | Out-Null
+$cfg = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
+New-Item -ItemType Directory -Force (Join-Path $cfg 'skills'), (Join-Path $cfg 'agents') | Out-Null
+
+function Install-Item($source, $target) {
+    if (Test-Path $target) {
+        if (-not $Force) { Write-Warning "Exists, left alone: $target (-Force replaces it)"; return }
+        Remove-Item -Recurse -Force $target
+    }
+    if ($Link) {
+        # Symlink needs Developer Mode or an elevated shell on Windows.
+        New-Item -ItemType SymbolicLink -Path $target -Target $source | Out-Null
+        Write-Host "Linked $target -> $source"
+    } else {
+        Copy-Item -Recurse $source $target
+        Write-Host "Copied $target"
+    }
 }
 
-if (Test-Path $target) {
-    Write-Host "Removing existing $target"
-    Remove-Item -Recurse -Force $target
+foreach ($s in 'security-audit', 'security-audit-dast', 'security-audit-fix') {
+    Install-Item (Join-Path $PSScriptRoot $s) (Join-Path $cfg "skills/$s")
 }
-
-if ($Link) {
-    # Symlink needs Developer Mode or an elevated shell on Windows.
-    New-Item -ItemType SymbolicLink -Path $target -Target $source | Out-Null
-    Write-Host "Linked $target -> $source"
-} else {
-    Copy-Item -Recurse $source $target
-    Write-Host "Copied skill to $target"
-}
+Install-Item (Join-Path $PSScriptRoot 'agents/security-audit-verifier.md') (Join-Path $cfg 'agents/security-audit-verifier.md')
 
 Write-Host ""
-Write-Host "Installed. Restart Claude Code, then run: /security-audit"
+Write-Host "Installed to $cfg. Restart Claude Code, then run: /security-audit"
+Write-Host "Active scanning and fixes are separate, user-only commands: /security-audit-dast <url>, /security-audit-fix"

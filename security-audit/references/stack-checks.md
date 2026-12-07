@@ -25,7 +25,7 @@ workaround; upgrading is the only fix, and **if the app was online and unpatched
 
 ```bash
 npm ls react-server-dom-webpack react-server-dom-parcel react-server-dom-turbopack
-npx fix-react2shell-next          # official checker and version bumper
+npx fix-react2shell-next@1.1.4        # official checker and version bumper
 ```
 
 Affected React packages at 19.0, 19.1.0, 19.1.1, 19.2.0 (patched 19.0.1, 19.1.2,
@@ -294,7 +294,9 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 Run both tools; they do not overlap. `govulncheck` asks whether a known-vulnerable
 function is actually reachable from your code, which suppresses most CVE-list noise and
 makes its findings actionable by default. `gosec` asks whether your own code contains a
-risky pattern, and needs tuning.
+risky pattern, and needs tuning. Both load packages with `go list`, which can run cgo and
+download toolchains named in `go.mod`: run them only on a repo the user confirms is theirs.
+Otherwise skip them, say so in Coverage, and rely on Semgrep plus osv-scanner on `go.sum`.
 
 ```bash
 govulncheck ./...

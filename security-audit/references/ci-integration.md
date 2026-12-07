@@ -32,7 +32,7 @@ repos:
 ```
 
 ```bash
-pip install pre-commit
+pip install pre-commit==4.7.0
 pre-commit install
 pre-commit run --all-files    # establishes the baseline, see below
 ```
@@ -159,7 +159,7 @@ works only if every file inside carries a unique `automationDetails.id`.
 Merge only for local or human-facing reports, where the multi-run structure is fine:
 
 ```bash
-pip install sarif-tools
+pip install sarif-tools==3.0.5
 sarif copy --output merged.sarif ./artifacts/
 sarif summary merged.sarif
 sarif html --output report.html merged.sarif

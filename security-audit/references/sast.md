@@ -5,6 +5,8 @@ Verified tool syntax. Flags changed recently in Semgrep; most blog posts online 
 Run the assembled commands in `preflight.md` → Real-scan commands (override flags, output to `$SA`).
 
 ## Contents
+- [Closing semgrep errors](#closing-semgrep-errors)
+- [Noisy rule families](#noisy-rule-families)
 - [What Semgrep Community Edition actually does](#what-semgrep-community-edition-actually-does)
 - [SAST — Semgrep](#sast--semgrep)
 - [SAST — Bandit (Python)](#sast--bandit-python)
@@ -44,6 +46,38 @@ task — so pulling the entire codebase into one window makes you miss more, not
 
 Discard what you cannot substantiate and say how many you discarded. A report of 8
 verified findings beats 200 unverified ones, and the user will trust it.
+
+## Closing semgrep errors
+
+`errors[]` in the semgrep JSON are files the engine did not fully analyse. A run with errors is a coverage
+gap, never a pass, so close each one or list it. `scripts/reduce.py semgrep` prints one `ERR <type>` row per
+error and an error histogram on its second line; read those, not the raw JSON (`type` is sometimes a string
+and sometimes a list such as `["PartialParsing", [...]]`, which the script normalises).
+
+| Error type | Procedure |
+|---|---|
+| `Timeout` | Re-run only those files with a longer limit: `semgrep scan --config p/security-audit --metrics=off --disable-nosem --x-ignore-semgrepignore-files --timeout 120 --json -o "$SA/semgrep-retry.json" <files>`. In a field run 120 seconds cleared a large `daemon.go`. Still timing out: say so, and read the file by hand around any sink the language-native scanner flagged |
+| `PartialParsing` | The file was only partly analysed: Semgrep skipped the span it could not parse, and a re-run will not change that. List every such file. For security-relevant ones (handlers, auth, crypto, SQL) read the unparsed span's neighbourhood by hand. Parser gaps are fixed often, so first check `semgrep --version` against the tested version. If you guess the cause from the error spans (an unusual generic or embedded construct, say), label it as inferred |
+| any other (`OutOfMemory`, a syntax or lexical error) | List type and count in Coverage. For a syntax error, check the file is really source in the language its extension claims (templates, generated code) before spending time on it |
+
+Put the tally in Coverage (`semgrep errors: 7, closed 4, open 3: <files>`). If `semgrep --version` is older
+than the Tested-on column in `preflight.md`, say the override flags are unverified. Open errors on
+security-relevant files make SAST "partially assessed" in the coverage gate (SKILL.md), not clean.
+
+## Noisy rule families
+
+When `reduce.py` shows one rule accounting for most hits (in one field run a single `use-of-unsafe-block`
+rule was 77% of them), do not triage them one at a time. Apply the family's one-line check: hits that pass go
+to **Hardening notes** as a single line with a count, hits that fail go back to normal triage. Bucketing is a
+triage decision, not a suppression: the count and the check stay in the report so the reader can disagree.
+
+| Family | Hardening note when | One-line check |
+|---|---|---|
+| `use-of-unsafe-block` (Rust `unsafe`) | no pointer, length or index in the block comes from a request, file or network read | read the block's inputs; external input reaching it is a candidate |
+| `math/rand`, gosec G404, bandit B311 | the value only feeds sleep, jitter, backoff, shuffling or sampling | follow the value to its use; a token, session, OTP, nonce, password or key makes it a finding (`stack-checks.md`, Go) |
+| bandit B101 `assert_used`, B404 `import subprocess` | not on a production path, or the import has no call with external input | `assert` that gates auth or validation is stripped under `python -O`: a candidate |
+| bandit B105/B106/B107 hardcoded password | the "password" is a field name, label, placeholder or test fixture | read the value: a real-looking secret belongs to Phase 2 |
+| gosec G104 unhandled error | the call is `Close`, logging or a metrics flush | a skipped error from an auth, crypto or DB-write call is a candidate |
 
 ## What Semgrep Community Edition actually does
 
@@ -101,6 +135,9 @@ Exit 1 when issues at or above the threshold are found; `--exit-zero` forces 0.
 `assert` in a test suite and buries the real findings.
 
 ## SAST — gosec (Go)
+
+gosec loads packages with `go list`, which can run cgo and download toolchains named in `go.mod`.
+Run it only on a repo the user confirms is theirs; otherwise skip it and say so in Coverage.
 
 ```bash
 gosec -fmt sarif -out gosec.sarif -stdout ./...

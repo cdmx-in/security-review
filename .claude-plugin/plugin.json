@@ -21,6 +21,8 @@
     "devsecops"
   ],
   "skills": [
-    "./security-audit"
+    "./security-audit",
+    "./security-audit-dast",
+    "./security-audit-fix"
   ]
 }

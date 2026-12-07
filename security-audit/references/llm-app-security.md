@@ -179,8 +179,8 @@ malicious MCP package was observed in September 2025.
 The scanner was renamed after Snyk acquired Invariant Labs:
 
 ```bash
-uvx snyk-agent-scan@latest
-uvx snyk-agent-scan@latest inspect     # print tool descriptions without verification
+uvx snyk-agent-scan==0.7.2
+uvx snyk-agent-scan==0.7.2 inspect     # print tool descriptions without verification
 ```
 
 Two caveats that matter: **scanning MCP configs executes the commands defined in them**,
@@ -201,7 +201,7 @@ never auto-approve tool calls, which is where shadowing lands.
 no second API key:
 
 ```bash
-py -m pip install -U garak
+py -m pip install garak==0.18.0
 python -m garak --target_type rest -G rest.json --probes promptinject,xss,leakreplay
 ```
 
@@ -212,8 +212,8 @@ main, `--model_type` on older ones), so check `garak --help` before scripting.
 **promptfoo** has the best OWASP preset coverage and JUnit output for CI:
 
 ```bash
-npx promptfoo@latest redteam init --no-gui
-npx promptfoo@latest redteam run
+npx --yes promptfoo@0.127.0 redteam init --no-gui
+npx --yes promptfoo@0.127.0 redteam run
 ```
 
 Plugins include `owasp:llm`, `owasp:agentic`, `excessive-agency`, `prompt-extraction`,

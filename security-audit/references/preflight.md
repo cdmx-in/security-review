@@ -13,10 +13,15 @@
 
 ## Paths and variables
 
+`python -I scripts/setup.py` (in this skill's directory) does the setup below and prints `SA=` and
+`NEUTRAL=`. By hand:
+
 ```bash
+umask 077      # scan artifacts can hold cleartext secrets (TruffleHog Raw): owner-only
 TMP="${TMPDIR:-${TEMP:-/tmp}}"; SA="$TMP/security-audit"; NEUTRAL="$SA/neutral"
-SRC="$(git rev-parse --git-common-dir)"      # the .git directory: scanned for history
+SRC="$(git rev-parse --git-common-dir)"      # the .git directory: scanned for history. Untrusted .git: "$SA/mirror.git" (recon.md)
 mkdir -p "$NEUTRAL"; printf '[extend]\nuseDefault = true\n' > "$NEUTRAL/gitleaks.toml"; : > "$NEUTRAL/empty.toml"
+: > "$SA/empty.npmrc"; : > "$SA/empty-global.npmrc"     # two files: npm refuses one file as both user and global config
 ```
 
 ```powershell
@@ -24,6 +29,7 @@ $TMP = $env:TEMP; $SA = "$TMP\security-audit"; $NEUTRAL = "$SA\neutral"
 $SRC = git rev-parse --git-common-dir
 New-Item -ItemType Directory -Force $NEUTRAL | Out-Null
 "[extend]`nuseDefault = true" | Set-Content "$NEUTRAL\gitleaks.toml"; New-Item -Force "$NEUTRAL\empty.toml" | Out-Null
+New-Item -Force "$SA\empty.npmrc", "$SA\empty-global.npmrc" | Out-Null
 ```
 
 `$NEUTRAL` holds a gitleaks config that extends the defaults and a zero-byte file the
@@ -52,8 +58,12 @@ govulncheck is the one exception: it cannot be cheaply canaried, so report it as
 
 For each BROKEN or MISS tool:
 - **If docker is OK, prefer the tool's official image** — it sidesteps the packaging
-  rot that breaks host installs. Ask before pulling, rerun the canary through the
-  container, and use the one-liners in `fallbacks.md`.
+  rot that breaks host installs. **Collect the pull consents once:** after the inventory, list
+  every BROKEN or MISS tool that has a pinned image in `fallbacks.md` and ask one question
+  for all of them (`--allow-docker` answers yes in advance, for those pinned images only).
+  Then rerun each canary through its container. If no answer comes (a one-shot run), pull
+  nothing: the coverage gate in SKILL.md then marks the phase `not assessed`, which is the
+  correct outcome, not a silent downgrade.
 - If docker cannot cover it either, offer the per-OS install one-liner
   (`fallbacks.md` → Install: winget/pip on Windows, brew elsewhere) and
   let the user decide. If **gitleaks and semgrep are both unusable**, say explicitly
@@ -63,7 +73,10 @@ For each BROKEN or MISS tool:
   is the exception — you cannot grep for a CVE, so with no scanner installed, dependency
   vulnerabilities are simply unknown and the coverage section must say so.
 - Note which tools phone home (`semgrep --config p/…` fetches rules; TruffleHog
-  verification calls the credential's live API) so an air-gapped user can opt out.
+  verification sends every credential it finds to that provider's API, so it is **off** here
+  unless the user opts in: `secrets.md`) so an air-gapped user can opt out.
+- **Compare versions to the Tested-on column below.** A tool older than the version in that column
+  has unverified override flags: say so in Coverage (`semgrep --version`, `gitleaks version`, and so on).
 - Send every scan artifact to a temp directory, never the repo. Create
   `$TMP/security-audit/` and write all JSON and SARIF there. Delete it at the end of
   Phase 9.
@@ -126,8 +139,8 @@ So gitleaks gets two rules instead of a flag that does not exist:
 - **`dir` scans run on an export, never the live tree.** Export the committed tree and
   delete the suppression files from the export (commands below). For gitignored build
   output (`dist/`, `.next/`), copy the directory and delete them from the copy. A
-  `--quick` working-tree scan therefore covers committed content; list uncommitted
-  changes as a gap in Coverage.
+  `--quick` working-tree scan therefore covers committed content, and the **uncommitted
+  pass** below covers the rest.
 
 | Tool | Hidden by | Override | Tested on |
 |---|---|---|---|
@@ -157,8 +170,8 @@ hand.
 
 Every audit scan writes to `$SA`, never the repo, and carries its override. Bash shown;
 in PowerShell use the variables above and the same flags. Its export step is
-`git archive --format=zip -o "$SA\tree.zip" HEAD; Expand-Archive "$SA\tree.zip" "$SA\tree"`
-(a pipe corrupts binary), and its delete step is
+`New-Item -ItemType Directory -Force "$SA\tree" | Out-Null; $env:GIT_INDEX_FILE = "$SA\export.index"; git --git-dir=$SRC --work-tree="$SA\tree" read-tree HEAD; git --git-dir=$SRC --work-tree="$SA\tree" -c core.fsmonitor=false checkout-index -a; Remove-Item Env:GIT_INDEX_FILE; Remove-Item "$SA\export.index"`,
+and its delete step is
 `Get-ChildItem "$SA\tree" -Recurse -Force -Include .gitleaksignore,.gitleaks.toml | Remove-Item`.
 
 ```bash
@@ -166,8 +179,14 @@ in PowerShell use the variables above and the same flags. Its export step is
 gitleaks git --redact -c "$NEUTRAL/gitleaks.toml" -i "$NEUTRAL" --ignore-gitleaks-allow \
   -f json -r "$SA/gitleaks.json" "$SRC"
 
-# committed tree: scan an export with the suppression files removed
-mkdir -p "$SA/tree" && git archive HEAD | tar -x -C "$SA/tree"   # not tar -xf C:/...: GNU tar reads "C:" as a host
+# committed tree: export through a throwaway index, then remove the suppression files.
+# Not `git archive`: it honours `export-ignore` from a committed .gitattributes (tested: a secret file
+# marked export-ignore vanished from the export and the scan printed "no leaks found") and runs smudge filters.
+# The user's index and working tree are not touched. Untrusted .git: $SRC is the mirror (recon.md).
+mkdir -p "$SA/tree"
+GIT_INDEX_FILE="$SA/export.index" git --git-dir="$SRC" --work-tree="$SA/tree" read-tree HEAD
+GIT_INDEX_FILE="$SA/export.index" git --git-dir="$SRC" --work-tree="$SA/tree" -c core.fsmonitor=false checkout-index -a
+rm -f "$SA/export.index"; find "$SA/tree" -type l -delete
 find "$SA/tree" \( -name .gitleaksignore -o -name .gitleaks.toml \) -delete
 gitleaks dir --redact -c "$NEUTRAL/gitleaks.toml" --ignore-gitleaks-allow \
   -f json -r "$SA/gitleaks-tree.json" "$SA/tree"
@@ -179,25 +198,51 @@ bandit -r . -f json -o "$SA/bandit.json" --ignore-nosec --ini "$NEUTRAL/empty.to
 osv-scanner scan source -r --config "$NEUTRAL/empty.toml" --no-ignore --format json \
   --output "$SA/osv.json" .
 
-# per upstream docs, not tested here
-trufflehog git "file://$PWD" --results=verified,unknown --json > "$SA/trufflehog.json"
+# per upstream docs, not tested here. --no-verification: nothing is sent to a provider API (secrets.md)
+trufflehog git "file://$PWD" --no-verification --json > "$SA/trufflehog.json"
 trivy fs --scanners vuln,misconfig,secret --ignorefile "$NEUTRAL/empty.toml" \
   --format json -o "$SA/trivy.json" .
 ```
+
+**Uncommitted pass (pre-commit hygiene).** Everything above reads committed content, but a leaked key
+usually sits in the working tree first: an untracked `*.log`, a modified migration or config. Copy
+those files out, scan the copy with the same neutral config, then delete it:
+
+```bash
+mkdir -p "$SA/dirty"
+{ git -c core.fsmonitor=false ls-files --others --exclude-standard; git -c core.fsmonitor=false diff --name-only HEAD; } \
+  | sort -u | tar -c -T - 2>/dev/null | tar -x -C "$SA/dirty"   # symlinks are copied as links, never followed
+find "$SA/dirty" -type l -delete
+# an untracked or modified .gitleaksignore is copied too, and a dir scan honours it (tested: 3 hits became 0)
+find "$SA/dirty" \( -name .gitleaksignore -o -name .gitleaks.toml \) -delete
+gitleaks dir --redact -c "$NEUTRAL/gitleaks.toml" --ignore-gitleaks-allow -f json -r "$SA/gitleaks-dirty.json" "$SA/dirty"
+```
+
+Never Read the copied files to "look at" a hit (rule 2): reduce the JSON and triage from `rule · path:line`.
+Ignored files that exist (`.env`, `*.log` under `.gitignore`) are reported by name only: their existence on a
+shared machine is the finding, their content stays unopened. Put the count of files scanned in Coverage.
 
 **Assert that the history scan saw history.** gitleaks prints `N commits scanned`. For a
 full-history scan N must be above 0 and equal `git rev-list --branches --remotes --tags
 --count`. Zero or a short count means a shallow clone, a bad `--log-opts` or a wrong path:
 a coverage gap, never a pass. (Stashes are not scanned.) A `dir` scan prints `scanned ~N
-bytes`; N must be above 0, or the export was empty.
+bytes`; N must be above 0, or the export was empty. Before deleting the suppression files, the
+export's file count must be at least `git ls-tree -r HEAD | grep -Evc '^(160000|120000)'`
+(submodule links and symlinks excluded): fewer means something filtered the export, which is a
+suppression to report.
 
 ## Reduce before you read
 
 Never open a raw scanner report in context: it is huge, and gitleaks and TruffleHog output
 carries cleartext secrets (TruffleHog's `Raw` is unredacted, so never open
 `trufflehog.json` at all). Reduce each file in `$SA` to one row per hit (`rule ·
-path:line`; for dependencies, package, version, advisory ID, fixed-in) with a one-liner,
-triage from that table, and open source only for the candidates that survive.
+path:line`; for dependencies, package, version, advisory ID, fixed-in) with
+`python -I scripts/reduce.py <gitleaks|trufflehog|semgrep|bandit|osv|trivy> "$SA/<file>.json"`
+(this skill's directory). It reads fixed fields only, so `Secret`, `Match`, `Raw` and code
+snippets cannot reach the transcript, and it copes with both shapes of semgrep `errors[].type`
+(a string, or a list such as `["PartialParsing", [...]]`). Its first line is the hit total and the top
+rules, which is where a noisy family shows up (`sast.md`); `--count` prints only the number, which is the
+canary check. Triage from that table, and open source only for the candidates that survive.
 
 ## Probing for tools
 
@@ -305,11 +350,11 @@ lie (see Never trust an exit code alone, above).
 
 Two deliberate deviations, verified against the current tools:
 
-- **trufflehog is the one canary that must not use the real scan's config.** Its
-  verifier correctly rejects the fake credentials, and `--results=verified,unknown`
-  then filters them out as "unverified" — a healthy install reports zero. Canary with
-  `--no-verification`: the pattern engine is what is being tested. (Its AWS detector
-  also needs a paired secret key, so only the GitHub PAT fires — expected.)
+- **trufflehog's canary must run with `--no-verification`, as the real scan does by default.** With
+  verification on (the opt-in mode, `--results=verified,unknown`) its verifier correctly rejects the
+  fake credentials and filters them out as "unverified": a healthy install reports zero. The pattern
+  engine is what is being tested. (Its AWS detector also needs a paired secret key, so only the
+  GitHub PAT fires — expected.)
 - **Trivy's bare-AWS-key detection is version-dependent.** A field run missed the
   `AKIA…` key ID entirely and fired only on the GitHub PAT; v0.73.0 catches both.
   Gate trivy's canary on the PAT alone — AWS-key silence is a known ruleset gap in

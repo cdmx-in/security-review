@@ -64,8 +64,11 @@ values, not even the 4-character prefix the report shows (rule 1).
   the route, function or `pkg@version`. Never a line number: lines move on every edit,
   symbols mostly do not. For a secret the symbol is the introducing commit's first 7
   characters, never any part of the value.
-- **`blob`** is `git hash-object <path>` taken when the verdict was reached: a cheap
-  "primary file unchanged" test that works on a dirty tree.
+- **`blob`** is `git hash-object --no-filters <path>` taken when the verdict was reached: a cheap
+  "primary file unchanged" test that works on a dirty tree. `--no-filters` is required: without it
+  git runs the path's clean filter from the repo's config, which is code execution on a hostile
+  tree (`recon.md`). A ledger written before this flag was added hashed filtered content, so on a
+  repo with `autocrlf` or filters its items read as stale once; they re-settle on the next write.
 - **`verdict`** is `confirmed`, `ambiguous` (verifiers disagreed; `sev` is provisional)
   or `needs_validation` (carries `unknown`, the exact missing fact; no `sev`).
 - **`status`** is `open` or `fixed`.
@@ -80,7 +83,7 @@ the day that guard changes. Every run re-triages from scratch.
 
 1. Print one line: last run's date and commit, open items by severity, and `gaps`.
    What the last run did not cover is the first thing the user should see.
-2. Recompute `git hash-object` for each item's path. Unchanged blob: **carried**.
+2. Recompute `git hash-object --no-filters` for each item's path. Unchanged blob: **carried**.
    Changed or missing: **stale**.
 3. **Do not seed triage with any prior item.** Triage fresh, diff afterwards. Otherwise
    the old list anchors the new pass, and the re-find rate below measures nothing.
@@ -116,3 +119,8 @@ not proof: the cause of a finding can sit in another file. One miss is not a fix
 
 Overwrite `last_run` and `origin`. Update `items`: keep `first`, set `last`, flip
 `status`, add the new ones. Create the directory if missing. Write the file whole.
+
+**Owner-only permissions.** The ledger is a map of live vulnerabilities, like the report. Run
+`umask 077` before `mkdir -p ~/.security-audit` and before writing, then check
+`stat -c %a ~/.security-audit` is `700` (`stat -f %Lp` on macOS). Windows: the profile
+directory already inherits user-only access; do not point the ledger at a shared folder.

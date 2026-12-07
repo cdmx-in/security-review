@@ -1,0 +1,55 @@
+name: ci
+# Weekly on purpose: the suppression overrides depend on scanner flags (--x-ignore-semgrepignore-files
+# is internal and may be renamed). A scanner release that breaks one should fail here, not in an audit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python -I tests/lint.py
+      - run: python -I tests/test_reduce.py
+      - name: Every pinned image tag exists
+        run: |
+          grep -ohE '`[a-z0-9.-]+(/[a-z0-9._-]+)+:v?[0-9][0-9.]*`' security-audit/references/fallbacks.md \
+              security-audit-dast/references/dast-and-authz.md | tr -d '`' | sort -u | while read -r img; do
+            docker manifest inspect "$img" >/dev/null && echo "ok   $img" || { echo "MISSING $img"; exit 1; }
+          done
+
+  suppression-overrides:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      # @latest here is the point of this job: it tests the newest scanners, not the pinned ones.
+      - name: Install the newest scanners
+        run: |
+          pip install semgrep bandit
+          go install github.com/gitleaks/gitleaks/v8@latest
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Re-prove the suppression overrides
+        run: |
+          semgrep --version; bandit --version; gitleaks version; osv-scanner --version
+          REQUIRE_ALL=1 bash tests/suppression-overrides.sh
+      - name: Re-prove the hostile-repo handling
+        run: REQUIRE_ALL=1 bash tests/hostile-repo.sh

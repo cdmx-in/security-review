@@ -31,12 +31,12 @@ ZAP left the OWASP umbrella and has been Checkmarx-backed since September 2024. 
 
 The old `owasp/zap2docker-stable`, `owasp/zap2docker-weekly`, and `owasp/zap2docker-bare` images are RETIRED. Any tutorial referencing `owasp/zap2docker-*` is stale.
 
-Current image: `ghcr.io/zaproxy/zaproxy:stable` (also `:weekly`, `:nightly`, `:bare`). Docker Hub mirror: `zaproxy/zap-stable`.
+Pinned image: `ghcr.io/zaproxy/zaproxy:2.17.1` (the release current on 2026-12-07). The floating `:stable`, `:weekly` and `:nightly` tags are deliberately not used: a scanner that attacks a live host is the last thing to leave unpinned. Bump the tag by hand and check `zap.sh -version` after the pull.
 
 ### Install
 
 ```powershell
-docker pull ghcr.io/zaproxy/zaproxy:stable
+docker pull ghcr.io/zaproxy/zaproxy:2.17.1
 ```
 
 Native installer CLI entrypoint is `zap.bat`, NOT `zap.exe` (`zap.exe` ignores CLI flags). `choco install zap` ships a stale 2.12.0 build; prefer Docker.
@@ -50,21 +50,21 @@ Inside a container, `localhost:PORT` resolves to the container itself, not to yo
 Baseline (passive only, SAFE):
 
 ```powershell
-docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable `
+docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:2.17.1 `
   zap-baseline.py -t http://host.docker.internal:3000 -J report.json -r report.html -m 5 -I
 ```
 
 Full scan (ACTIVE, real attacks, mutates data):
 
 ```powershell
-docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable `
+docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:2.17.1 `
   zap-full-scan.py -t http://host.docker.internal:3000 -J report.json -I
 ```
 
 API scan (active by default; `-S` selects safe mode):
 
 ```powershell
-docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable `
+docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:2.17.1 `
   zap-api-scan.py -t http://host.docker.internal:3000/openapi.json -f openapi -J report.json -S
 ```
 
@@ -107,7 +107,7 @@ Use `-I` to suppress the `2` on warnings in CI when only FAILs should break the 
 1. Static header via the ZAP replacer, passed with `-z`. This is the only auth mechanism that works on `zap-baseline.py`, which has no `-U`:
 
    ```powershell
-   docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable `
+   docker run --rm -v ${PWD}:/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:2.17.1 `
      zap-baseline.py -t http://host.docker.internal:3000 -J report.json -I `
      -z "replacer.full_list(0).description=auth replacer.full_list(0).enabled=true replacer.full_list(0).matchtype=REQ_HEADER replacer.full_list(0).matchstr=Authorization replacer.full_list(0).regex=false replacer.full_list(0).replacement=Bearer <token>"
    ```
@@ -123,10 +123,10 @@ nuclei is ProjectDiscovery's template-based scanner. It matches known CVEs and m
 ### Install
 
 ```powershell
-go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.1
 ```
 
-Alternatives: `docker pull projectdiscovery/nuclei:latest`, or a prebuilt zip from the GitHub releases page. There is no official winget/scoop/choco package. Run `nuclei -ut` to update templates before the first scan.
+Alternatives: `docker pull projectdiscovery/nuclei:v3.11.1`, or a prebuilt zip from the GitHub releases page. There is no official winget/scoop/choco package. Run `nuclei -ut` to update templates before the first scan.
 
 ### Safe invocation (detection pass)
 

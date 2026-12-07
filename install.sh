@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
-# Installs the security-audit skill into ~/.claude/skills/
-# Usage: ./install.sh          copy (default)
-#        ./install.sh --link   symlink, so git pull updates the skill
+# Installs the security-audit skills and the verifier agent into ~/.claude
+# (or $CLAUDE_CONFIG_DIR when set).
+# Usage: ./install.sh [--link] [--force]
+#   --link   symlink, so git pull updates the skills
+#   --force  replace an existing install; without it an existing one is left alone
 set -euo pipefail
 
-src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/security-audit"
-skills_dir="$HOME/.claude/skills"
-target="$skills_dir/security-audit"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+link=0; force=0
+for a in "$@"; do
+  case "$a" in --link) link=1 ;; --force) force=1 ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
+done
 
-[ -d "$src" ] || { echo "security-audit/ not found next to this script. Run it from the repo root." >&2; exit 1; }
+[ -d "$here/security-audit" ] || { echo "security-audit/ not found next to this script. Run it from the repo root." >&2; exit 1; }
+mkdir -p "$cfg/skills" "$cfg/agents"
 
-mkdir -p "$skills_dir"
-[ -e "$target" ] && { echo "Removing existing $target"; rm -rf "$target"; }
+put() { # $1 source, $2 target
+  if [ -e "$2" ] || [ -L "$2" ]; then
+    [ "$force" = 1 ] || { echo "Exists, left alone: $2 (--force replaces it)" >&2; return 0; }
+    rm -rf -- "$2"
+  fi
+  if [ "$link" = 1 ]; then ln -s "$1" "$2"; echo "Linked $2 -> $1"; else cp -r "$1" "$2"; echo "Copied $2"; fi
+}
 
-if [ "${1:-}" = "--link" ]; then
-  ln -s "$src" "$target"
-  echo "Linked $target -> $src"
-else
-  cp -r "$src" "$target"
-  echo "Copied skill to $target"
-fi
+for s in security-audit security-audit-dast security-audit-fix; do put "$here/$s" "$cfg/skills/$s"; done
+put "$here/agents/security-audit-verifier.md" "$cfg/agents/security-audit-verifier.md"
 
 echo
-echo "Installed. Restart Claude Code, then run: /security-audit"
+echo "Installed to $cfg. Restart Claude Code, then run: /security-audit"
+echo "Active scanning and fixes are separate, user-only commands: /security-audit-dast <url>, /security-audit-fix"
