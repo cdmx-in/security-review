@@ -21,7 +21,7 @@ wrong tag fails the pull, and a right tag from a compromised registry account is
 | bandit | 1.9.4 | none: the upstream image is published only as `latest`, so install the pinned wheel inside `python:3.12-slim` (below) | `pip install "bandit[sarif,toml]==1.9.4"` |
 | trivy | 0.73.0 (never below 0.70) | `ghcr.io/aquasecurity/trivy:0.73.0` (GHCR only; the v0.69.5 and v0.69.6 images were malicious and the Docker Hub account was locked down) | release binary |
 | osv-scanner | 2.4.0 | `ghcr.io/google/osv-scanner:v2.4.0` | `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.4.0` |
-| gosec | 2.30.0 | `securego/gosec:2.30.0` | `go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0` |
+| gosec | 2.30.0 | `ghcr.io/securego/gosec:2.30.0` | `go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0` |
 | govulncheck | 1.10.0 | n/a | `go install golang.org/x/vuln/cmd/govulncheck@v1.10.0` |
 | nuclei | 3.11.1 | `projectdiscovery/nuclei:v3.11.1` | `go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@v3.11.1` |
 | lockfile-lint | 5.1.1 | n/a | `npx` from `$SA` (see `sca-supply-chain.md`) |
@@ -45,7 +45,7 @@ canary through the container: an image can be broken too.
 | bandit | `docker run --rm -v "$PWD:/src" python:3.12-slim sh -c 'pip install -q "bandit[sarif,toml]==1.9.4" && bandit -r /src'` (pip talks to PyPI; the image tag is a rolling minor, the tool is pinned) |
 | trivy | `docker run --rm -v "$PWD:/repo" ghcr.io/aquasecurity/trivy:0.73.0 fs --scanners vuln /repo` |
 | osv-scanner | `docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.4.0 scan source -r /src` |
-| gosec | `docker run --rm -v "$PWD:/app" -w /app securego/gosec:2.30.0 ./...` (executes `go list`: only on a repo the user confirms is theirs) |
+| gosec | `docker run --rm -v "$PWD:/app" -w /app ghcr.io/securego/gosec:2.30.0 ./...` (executes `go list`: only on a repo the user confirms is theirs) |
 
 Mount caveats: history scans (gitleaks `git`, trufflehog `git`) need `.git` inside the
 mount — mount the repo root, not a subdirectory. On Windows pass an absolute path
