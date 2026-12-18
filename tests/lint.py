@@ -74,5 +74,10 @@ for stray in ("DISTRIBUTION.md", "LAUNCH.md", "WRITEUP.md", "tests"):
     if os.path.exists(os.path.join(src, stray)):
         bad.append(f"{src}/{stray} would ship to every install")
 
+# 8. SKILL.md promises a Contents list in the first 40 lines of every reference over 8 KB
+for p in glob.glob("plugin/*/references/*.md"):
+    if os.path.getsize(p) > 8192 and not re.search(r"^## Contents\s*$", "\n".join(read(p).splitlines()[:40]), re.M):
+        bad.append(f"no '## Contents' in first 40 lines of {p} (over 8 KB)")
+
 print("\n".join(bad) or "lint: ok")
 sys.exit(1 if bad else 0)

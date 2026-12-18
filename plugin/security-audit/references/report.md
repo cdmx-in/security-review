@@ -30,6 +30,14 @@ Read at the start of Phase 9. Write `SECURITY-AUDIT-<YYYY-MM-DD>.md` in the proj
 root (or the `--out` directory), from the verified records of Phase 8 and the ledger delta
 (`references/ledger.md`), so the prose cannot drift from the data.
 
+## Contents
+- [Machine-readable output](#machine-readable-output)
+- [Template](#template)
+- [Limitations: standing text](#limitations-standing-text)
+- [Compliance appendix (`--compliance`)](#compliance-appendix---compliance)
+- [The reply in chat](#the-reply-in-chat)
+- [Verification](#verification)
+
 ## Machine-readable output
 
 Beside the markdown, write `SECURITY-AUDIT-<date>.json` (the records the report was written from) and
