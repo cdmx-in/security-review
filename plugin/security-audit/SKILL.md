@@ -114,10 +114,12 @@ A full audit is the expensive default. Match intent before running anything.
 
 | The user wants | Run |
 |---|---|
-| An answer about one snippet, endpoint, config or pattern | **Guidance mode**: read the matching reference and answer. No scanners, no report, no ledger |
+| An answer about one snippet, endpoint, config or practice in their own code or stack | **Guidance mode**: read the matching reference and answer. No scanners, no report, no ledger |
 | Leaked keys, "is this secret exposed" | `--secrets` |
+| A dependency or CVE check | `--deps` |
 | A look at a PR, branch or recent change | `--diff --quick` |
 | "Audit this", "safe to ship?", pentest prep, a report | Full static audit |
+| A definition or general explanation of a vulnerability class, with no code, config or repo of theirs to check | Not this skill: answer directly, load no reference |
 | Anything else unclear | Ask one question before running anything |
 
 A flag limits the run to its phase: `--secrets`=2, `--code`=3, `--deps`=4,

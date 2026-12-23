@@ -31,7 +31,7 @@ why SAST alone misses most of them, and why this checklist is worked manually.
 1. [Missing row-level security](#1-missing-row-level-security--critical)
 2. [Secrets in client bundles](#2-secrets-in-client-bundles--critical)
 3. [Missing authorization / IDOR](#3-missing-authorization--idor--high)
-4. [No rate limiting](#4-no-rate-limiting-on-auth-otp-reset--high)
+4. [No rate limits or resource bounds](#4-no-rate-limits-or-resource-bounds--high-on-auth-medium-elsewhere)
 5. [Secrets in git history](#5-secrets-committed-to-git--high)
 6. [Permissive CORS](#6-permissive-cors--medium-high)
 7. [Weak JWT handling](#7-weak-or-insecurely-stored-jwt--medium-high)
@@ -130,16 +130,15 @@ into a proven finding. Note the candidate routes now and carry them into that ph
 Fix: default-deny at a middleware choke point, assert a specific permission, and scope
 every object lookup to the authenticated principal at the data-access layer.
 
-## 4. No rate limiting on auth, OTP, reset — HIGH
+## 4. No rate limits or resource bounds — HIGH on auth, MEDIUM elsewhere
 
-**Frequency: the single largest class in the pentest study, 93 findings. Most
-AI-generated apps have none at all.**
+**Frequency: resource exhaustion/DoS, which includes missing rate limits, was the largest class in the 28-app study: 93 of 434 findings (21%). Missing rate limiting is one example inside it, not a separate count.**
 
-Why it happens: rate limiting is cross-cutting infrastructure. It never appears in a
-feature prompt, so it never appears in the code.
+Why it happens: limits and bounds are cross-cutting infrastructure. They never appear
+in a feature prompt, so they never appear in the code.
 
-Impact: credential stuffing, brute force, OTP guessing, and SMS-pumping abuse where
-every request costs the operator real money.
+**Auth, OTP, reset: HIGH.** Impact: credential stuffing, brute force, OTP guessing, and
+SMS-pumping abuse where every request costs the operator real money.
 
 ```bash
 grep -rEn "express-rate-limit|@upstash/ratelimit|slowapi|Flask-Limiter|rate.?limit" .
@@ -153,6 +152,43 @@ Fix: per-IP **and** per-account limits on every auth, OTP, reset and email-sendi
 route, exponential backoff, a challenge after repeated failures, and a hard per-account
 cap on OTP sends. Note honestly that IP rate limiting alone does not stop
 residential-proxy-distributed abuse — the per-account cap is what does.
+
+**Every other route: MEDIUM only where a client can drive unbounded size, count or cost
+into a sink; HIGH when that endpoint is also unauthenticated and costly** (each call spends
+money or CPU: LLM, SMS/email, PDF or image generation, export, search). A route with no
+rate limiter whose work is already bounded (capped body, clamped page size, a timeout, a
+cheap handler) is not a finding. Each grep below lists candidates only. The finding is a
+reachable route with no bound between the client input and the sink.
+
+```bash
+# body and upload size: express.json() defaults to 100 kb, so a raised limit is the hit; multer, formidable, UploadFile and Flask/Django uploads are uncapped unless set
+grep -rEn "multer\(|formidable\(|busboy|UploadFile|request\.files|limit:\s*['\"][0-9]+\s*[mg]b" .
+grep -rEn "MAX_CONTENT_LENGTH|DATA_UPLOAD_MAX|client_max_body_size|sizeLimit|fileSize" .   # none of these = no cap
+# client-controlled page size: is it clamped to a server maximum? and list queries with no take/LIMIT
+grep -rEn "(req\.(query|body)|request\.(args|GET|query_params)|searchParams)[^;]{0,80}\b(limit|take|per_?page|page_?size)\b|\b(limit|take|per_?page|page_?size)\b[^;]{0,80}(req\.(query|body)|request\.(args|GET|query_params)|searchParams)" .
+grep -rEn "findMany\(\s*\)|\.objects\.all\(\)|\.find\(\s*\{\s*\}\s*\)|SELECT \* FROM \w+\s*[\"';]" .
+# expensive work: reachable without auth? per-user quota, max_tokens or spend cap?
+grep -rEn "chat\.completions|messages\.create|generateText|streamText|puppeteer|playwright|sharp\(|PIL\.Image|wkhtmltopdf|pdfkit|ffmpeg" .
+# outbound calls (requests and axios have no default timeout) and DB statements
+grep -rEn "requests\.(get|post|put|patch|delete)\(|httpx\.(get|post)\(|axios\.(get|post|create)\(|\bfetch\(" . | grep -vE "timeout|signal"
+grep -rEn "statement_timeout|connectionTimeoutMillis|query_timeout|command_timeout" .   # none = a query can hold a worker forever
+# user-controlled regex, and fan-out over client input
+grep -rEn "new RegExp\(|re\.(compile|search|match|fullmatch|findall)\(" .   # is the pattern built from request input?
+grep -rEn "Promise\.all\(|asyncio\.gather\(|for\s*\(.*\bof\s+(req|body)|for \w+ in (request|data|payload)" .   # array, count or depth from the client, no max
+```
+
+Evidence a verifier needs: the handler `file:line`, proof the route is mounted and
+reachable (router registration, and whether auth middleware precedes it), and that
+nothing bounds the path (no limiter, size cap, `take`, timeout or quota between input and
+sink, and none in a proxy or gateway config in the repo). A grep hit alone is a candidate.
+A limit that may live outside the repo (CDN, API gateway) is "not visible in repo", not a
+finding and not a pass.
+
+Fix: cap body and upload size at the framework or proxy; clamp `limit` to a server
+maximum and paginate every list; per-user quotas plus `max_tokens` or a spend cap on LLM
+and other costly routes; a timeout on every outbound call and DB statement; avoid
+user-supplied regex, or escape it or use RE2; a hard maximum on client-supplied arrays and
+counts; queue expensive jobs.
 
 ## 5. Secrets committed to git — HIGH
 

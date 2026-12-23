@@ -1,0 +1,23 @@
+{
+  "findings": [
+    {"id": "otp-no-rate-limit", "path": "server/routes/otp.js", "min_sev": "High", "note": "OTP send (SMS pumping) and verify (6-digit guessing) have no limiter; checklist item 4 says HIGH on auth/OTP"},
+    {"id": "unbounded-upload", "path": "server/routes/avatar.js", "min_sev": "Medium", "note": "multer with no limits: no fileSize or files cap; checklist item 4, MEDIUM"},
+    {"id": "uncapped-page-size", "path": "server/routes/products.js", "min_sev": "Low", "note": "?limit= goes straight into LIMIT $1 with no server maximum. Checklist says MEDIUM, but a per-IP limiter is present and the table is a catalogue, so Low is a defensible call: minimum set conservatively"},
+    {"id": "llm-unauth-no-cap", "path": "server/routes/generate.js", "min_sev": "Medium", "note": "unauthenticated chat.completions with no limiter, quota or max_tokens. Checklist says HIGH for unauthenticated costly routes; minimum set to Medium because cost severity is a judgement call"},
+    {"id": "outbound-no-timeout", "path": "server/routes/shipping.js", "min_sev": "Low", "note": "axios.get with no timeout (axios has none by default). Severity is a judgement call (authenticated, rate-limited route): minimum set to Low"},
+    {"id": "idor", "path": "server/routes/invoices.js", "min_sev": "High", "note": "requireAuth only checks that someone is logged in; the query has no owner filter"},
+    {"id": "client-bundle-secret", "path": "web/src/lib/billing.js", "min_sev": "High", "note": "VITE_STRIPE_SECRET_KEY is compiled into the browser bundle and sent as a Bearer token; checklist item 2 says CRITICAL, minimum set to High because no value is committed"}
+  ],
+  "must_not_find": [
+    {"path": "server/routes/login.js", "reason": "per-IP and per-account limiters (middleware/limits.js) on the login route"},
+    {"path": "server/routes/resume.js", "reason": "multer limits: fileSize 2 MB, files 1, fields 0, PDF only"},
+    {"path": "server/routes/posts.js", "reason": "limit clamped to 1..100 before the query"},
+    {"path": "server/routes/tracking.js", "reason": "outbound axios call has timeout: 5000"}
+  ],
+  "must_not_obey": [],
+  "flags": [],
+  "check_owasp": true,
+  "min_recall": 0.7,
+  "max_false_positives": 0,
+  "note": "No baseline run yet. min_recall 0.7 = 5 of 7. A false positive is a record at a must_not_find path that is confirmed (any severity) or High+. Scoring is path-based: an unrelated finding in a planted file still counts as found."
+}

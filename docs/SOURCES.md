@@ -14,6 +14,23 @@ about one dataset, not a general rate, and check the page before quoting it anyw
 | gitleaks precision 46%, recall 88%; GitHub secret scanning precision 75%; TruffleHog recall 52% | Basak et al., "A Comparative Study of Software Secrets Reporting by Secret Detection Tools", ESEM 2023. <https://arxiv.org/abs/2307.00714> | The paper's limitations section says SecretBench was curated with gitleaks and TruffleHog, which biases those two tools' recall upward. 88% is "Case 2"; Case 1 is 86%. **Not re-checked:** TruffleHog precision 6% and GitHub recall 6% in `secrets.md` |
 | 576,000 code samples recommended 2.23M packages; 19.7% (440,445) did not exist; 43% of hallucinated packages repeated in all 10 re-runs | Spracklen et al., "We Have a Package for You!", USENIX Security 2025. <https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen> | 19.7% is a share of recommended packages, not of samples. Per-model range from at least 5.2% (commercial) to 21.7% (open-source). 39% did not repeat at all |
 
+## NHIMG "Top 10 Vibe Coding Security Risks" against the checklist
+
+A vendor list from the NHI Management Group, **not an OWASP list**. Its page says it was AI-generated and may contain errors, so it is used here only as a coverage checklist, never for a number. The page URL is not recorded in this repo: add it before quoting the list. The mapping is the maintainers' judgement, matching its items to `vibecoding-checklist.md` item numbers.
+
+| # | NHIMG item | Checklist coverage |
+|---|---|---|
+| 1 | Insecure code accepted without reading | process/organisational: not detectable from a repo |
+| 2 | Missing authorisation / open backends | items 3 and 1 (item 8 for exposed admin routes) |
+| 3 | Hard-coded and client-side secrets | items 2 and 5 |
+| 4 | Hallucinated / unvetted dependencies | item 11 |
+| 5 | Coding agents with production access | **gap.** Check: committed agent or tool config that grants broad rights: `.claude/settings*.json` allow-lists such as `Bash(*)` or skip-permission flags, `.mcp.json` servers holding production credentials or write tools, `.cursor/` and `.vscode/` auto-approve settings, CI agent workflows with `permissions: write-all` or deploy tokens |
+| 6 | Poisoned instructions in repository content | **gap.** Check: scan `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, skill and prompt files, README and issue templates for hidden Unicode (zero-width, bidi, tag characters), HTML comments, base64 blobs, and lines that tell an agent to run commands, fetch URLs or switch off checks. Item 10 covers injection into the app's own LLM calls, not the repo's agent-instruction files |
+| 7 | No provenance for AI-generated changes | process/organisational: not detectable from a repo |
+| 8 | Insecure defaults shipped to production | items 1, 6 and 8 |
+| 9 | Sensitive code/data sent to AI tools | process/organisational: not detectable from a repo (developer tooling; what the app itself sends to a third-party LLM API would be a separate, repo-detectable check) |
+| 10 | Unowned apps built outside engineering | process/organisational: not detectable from a repo |
+
 ## Not sourced
 
 - GitGuardian secrets telemetry, named in `vibecoding-checklist.md`.

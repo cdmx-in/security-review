@@ -34,6 +34,7 @@ root (or the `--out` directory), from the verified records of Phase 8 and the le
 - [Machine-readable output](#machine-readable-output)
 - [Template](#template)
 - [Limitations: standing text](#limitations-standing-text)
+- [OWASP Top 10:2025 coverage](#owasp-top-102025-coverage)
 - [Compliance appendix (`--compliance`)](#compliance-appendix---compliance)
 - [The reply in chat](#the-reply-in-chat)
 - [Verification](#verification)
@@ -99,7 +100,7 @@ N new · N fixed · N still open · N regressed · N not re-found>
 of the report credible>
 
 ## Coverage
-<what ran, what did not, and what is therefore unknown>
+<what ran, what did not, and what is therefore unknown; the ten OWASP Top 10:2025 categories, each with its state for this run>
 
 ## Limitations
 <the standing text below, always included>
@@ -121,7 +122,7 @@ closed versus open; the uncommitted pass (files scanned, ignored files seen by n
 symlinks found and whether `.git/config` was vetted or mirrored; whether TruffleHog verification
 ran; units checked of enumerated (`routes 38/41`) with the unchecked ones named; IdP checks run
 or skipped (`--quick`); scoped-out paths; live probes and DAST declined or not run; `--known`
-entries not re-observed; and the previous run's `gaps` if they still apply. Never imply a
+entries not re-observed; the state of each OWASP Top 10:2025 category for this run (table below); and the previous run's `gaps` if they still apply. Never imply a
 clean scan means no vulnerabilities.
 
 ## Limitations: standing text
@@ -145,6 +146,30 @@ intuitive.
   or execution time contains nothing malicious to read. Static review cannot see it.
 - **This is not a penetration test.** Business-logic flaws, chained exploits, and
   anything needing creative attacker reasoning need a human.
+
+## OWASP Top 10:2025 coverage
+
+What this skill targets, per category. `checked`: a scanner rule set or a worked checklist item targets it.
+`partly`: only some sub-cases, only some stacks, or only manual review. `not checked`: nothing in the skill targets it.
+Phase numbers are SKILL.md's; paths are under `references/`.
+
+| Category | Where this skill checks it (phase · reference → section) | Strength |
+|---|---|---|
+| A01:2025 Broken Access Control | 5 `baas-supabase-firebase.md` → Supabase: SQL audit queries, Firebase: default-open rule patterns · 6a `vibecoding-checklist.md` → Missing row-level security, Missing authorization / IDOR (routes counted) · 5 `stack-checks.md` → React, Next.js (SSRF: Next.js only) · 6a `idp-auth.md` → check 11 (SSRF) · 6b `llm-app-security.md` → LLM06 (SSRF) | checked |
+| A02:2025 Security Misconfiguration | 5 `iac-cloud-config.md` → IaC scanning, Containers and Dockerfiles, Security headers, cookies, TLS · 5 `stack-checks.md` → PostgreSQL, Redis, Next.js · 5 Trivy misconfig (`preflight.md` → Real-scan commands) · 6a `vibecoding-checklist.md` → Permissive CORS, Debug mode and exposed admin routes | checked |
+| A03:2025 Software Supply Chain Failures | 4 `sca-supply-chain.md` (osv-scanner, Trivy, Hallucinated packages, Lockfile and registry integrity) · 5 `iac-cloud-config.md` → CI/CD workflow security, GitHub Actions hardening practices | checked |
+| A04:2025 Cryptographic Failures | 2 `secrets.md` · 5 `iac-cloud-config.md` → Security headers, cookies, TLS · 5 `stack-checks.md` → PostgreSQL (TLS), Go (G402, G404) · 6a `vibecoding-checklist.md` → Weak or insecurely stored JWT. Missing: password hashing, encryption at rest, algorithm choice beyond what the SAST rule sets happen to flag | partly |
+| A05:2025 Injection | 3 `sast.md` → SAST — Semgrep, Bandit, gosec (no cross-file taint: What Semgrep Community Edition actually does) · 6a `vibecoding-checklist.md` → SQL injection via string interpolation · 5 `stack-checks.md` → React, Go, Node.js and Express · 6b `llm-app-security.md` → LLM01, LLM05 | checked |
+| A06:2025 Insecure Design | 5 `stack-checks.md` → Two architectural findings (middleware-only authz, `path.join` as sandbox) · 6a `vibecoding-checklist.md` → No rate limits or resource bounds · 6b `llm-app-security.md` → Agent and tool-calling checklist (agent apps only). Missing: threat model, business-logic and abuse-case review (Limitations: needs a human) | partly |
+| A07:2025 Authentication Failures | 6a `idp-auth.md` (only when an IdP, OAuth/OIDC server or token-handling client is detected) · 6a `vibecoding-checklist.md` → No rate limits or resource bounds (auth, OTP, reset), Weak or insecurely stored JWT · 5 `stack-checks.md` → Node.js and Express · 5 `baas-supabase-firebase.md` → Supabase: auth config | checked |
+| A08:2025 Software or Data Integrity Failures | 6a `vibecoding-checklist.md` → SQL injection via string interpolation (pickle, yaml, eval sinks) · 3 `sast.md` → Degraded path · 5 `stack-checks.md` → Run these first (React2Shell deserialization) · 4 `sca-supply-chain.md` → Lockfile and registry integrity · 5 `iac-cloud-config.md` → CI/CD workflow security | checked |
+| A09:2025 Security Logging and Alerting Failures | 6b `llm-app-security.md` → Agent and tool-calling checklist (log every tool call; agent apps only). Missing: auth and admin event logging, secrets or PII in logs, alerting | partly |
+| A10:2025 Mishandling of Exceptional Conditions | 3 `sast.md` → Noisy rule families (gosec G104 unhandled error, Bandit B101 assert) · 6a `vibecoding-checklist.md` → Debug mode and exposed admin routes (verbose error pages). Missing: fail-open and swallowed-exception review | partly |
+
+- The Coverage section lists all ten categories with their state for this run, one row each.
+- A category whose covering phase did not run is `not assessed`, never `checked`: a flag-limited run (`--quick`, `--secrets`, `--deps`, `--code`, `--config`, `--llm`, `--authz`), a phase the coverage gate marked not assessed, or a conditional item that did not apply (no LLM SDK, no IdP found). A category the table marks `not checked` stays `not checked`.
+- A category covered by several phases, of which only some ran (A04 on a `--secrets` run: phase 2 ran, the TLS and JWT checks did not), is `partly` at most, never `checked`.
+- `checked` means the checks ran, not that the category has no findings, and never "compliant" (`compliance-mapping.md`).
 
 ## Compliance appendix (`--compliance`)
 
