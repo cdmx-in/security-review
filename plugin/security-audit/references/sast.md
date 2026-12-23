@@ -29,6 +29,7 @@ in a sibling binary is a different system's risk and does not belong in this rep
 unlabelled.
 
 **Reduce before you read** (`preflight.md`): triage from one row per hit, never from the raw report.
+SARIF from any command below goes to `$SA`, never the repo, and through `reduce.py sarif`.
 
 **Triage is the work here.** Scanner output is a candidate list. For each candidate,
 open the file and answer:
@@ -103,8 +104,8 @@ The polyglot baseline: JS/TS, Python, Go, Java, C#, and more in the free engine.
 ```bash
 semgrep scan --config p/security-audit --config p/owasp-top-ten .
 
-# CI-ready: fail on findings, SARIF to a file, no telemetry
-semgrep scan --config p/security-audit --error --metrics=off --sarif-output=semgrep.sarif .
+# Fail on findings, SARIF to a file, no telemetry
+semgrep scan --config p/security-audit --error --metrics=off --sarif-output="$SA/semgrep.sarif" .
 
 # Only what this branch introduced
 semgrep scan --config p/security-audit --baseline-commit=main .
@@ -124,7 +125,7 @@ Fully offline: download the ruleset YAML once, then `--config ./rules.yaml`.
 ## SAST — Bandit (Python)
 
 ```bash
-bandit -r . -f sarif -o bandit.sarif
+bandit -r . -f sarif -o "$SA/bandit.sarif"
 bandit -r . -ll -ii              # medium+ severity and confidence only, much less noise
 bandit -r . -x ./tests,./venv
 ```
@@ -140,9 +141,9 @@ gosec loads packages with `go list`, which can run cgo and download toolchains n
 Run it only on a repo the user confirms is theirs; otherwise skip it and say so in Coverage.
 
 ```bash
-gosec -fmt sarif -out gosec.sarif -stdout ./...
-gosec -severity medium -confidence medium ./...
-gosec -exclude-dir=vendor ./...
+gosec -fmt sarif -out "$SA/gosec.sarif" ./...
+gosec -severity medium -confidence medium -fmt sarif -out "$SA/gosec.sarif" ./...
+gosec -exclude-dir=vendor -fmt sarif -out "$SA/gosec.sarif" ./...
 ```
 
 Exit 0 when clean, 1 on findings or a processing error; `-no-fail` always exits 0.

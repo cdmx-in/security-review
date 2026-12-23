@@ -13,6 +13,7 @@ about one dataset, not a general rate, and check the page before quoting it anyw
 | SecretBench: 818 repos, 97,479 candidates, 15,084 true secrets | Basak et al., "SecretBench: A Dataset of Software Secrets", MSR 2023. <https://arxiv.org/abs/2303.06729> | Dataset figures only |
 | gitleaks precision 46%, recall 88%; GitHub secret scanning precision 75%; TruffleHog recall 52% | Basak et al., "A Comparative Study of Software Secrets Reporting by Secret Detection Tools", ESEM 2023. <https://arxiv.org/abs/2307.00714> | The paper's limitations section says SecretBench was curated with gitleaks and TruffleHog, which biases those two tools' recall upward. 88% is "Case 2"; Case 1 is 86%. **Not re-checked:** TruffleHog precision 6% and GitHub recall 6% in `secrets.md` |
 | 576,000 code samples recommended 2.23M packages; 19.7% (440,445) did not exist; 43% of hallucinated packages repeated in all 10 re-runs | Spracklen et al., "We Have a Package for You!", USENIX Security 2025. <https://www.usenix.org/conference/usenixsecurity25/presentation/spracklen> | 19.7% is a share of recommended packages, not of samples. Per-model range from at least 5.2% (commercial) to 21.7% (open-source). 39% did not repeat at all |
+| LLM Top 10 2026 renumbers the 2025 list and lists Hidden Context Exposure where 2025 had System Prompt Leakage | OWASP GenAI Security Project. <https://genai.owasp.org/top-10-for-llm-applications-2026/> and <https://github.com/GenAI-Security-Project/GenAI-LLM-Top10> (its README dates the release 2026-08-04) | Ids and titles only. This repo uses the 2025 ids |
 
 ## NHIMG "Top 10 Vibe Coding Security Risks" against the checklist
 
@@ -24,8 +25,8 @@ A vendor list from the NHI Management Group, **not an OWASP list**. Its page say
 | 2 | Missing authorisation / open backends | items 3 and 1 (item 8 for exposed admin routes) |
 | 3 | Hard-coded and client-side secrets | items 2 and 5 |
 | 4 | Hallucinated / unvetted dependencies | item 11 |
-| 5 | Coding agents with production access | **gap.** Check: committed agent or tool config that grants broad rights: `.claude/settings*.json` allow-lists such as `Bash(*)` or skip-permission flags, `.mcp.json` servers holding production credentials or write tools, `.cursor/` and `.vscode/` auto-approve settings, CI agent workflows with `permissions: write-all` or deploy tokens |
-| 6 | Poisoned instructions in repository content | **gap.** Check: scan `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, skill and prompt files, README and issue templates for hidden Unicode (zero-width, bidi, tag characters), HTML comments, base64 blobs, and lines that tell an agent to run commands, fetch URLs or switch off checks. Item 10 covers injection into the app's own LLM calls, not the repo's agent-instruction files |
+| 5 | Coding agents with production access | item 12: committed agent or tool config that grants broad rights: `.claude/settings*.json` allow-lists such as `Bash(*)` or skip-permission flags, `.mcp.json` servers holding production credentials or write tools, `.cursor/` and `.vscode/` auto-approve settings, CI agent workflows with `permissions: write-all` or deploy tokens |
+| 6 | Poisoned instructions in repository content | item 13: scan `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, skill and prompt files, README and issue templates for hidden Unicode (zero-width, bidi, tag characters), HTML comments, base64 blobs, and lines that tell an agent to run commands, fetch URLs or switch off checks. Item 10 covers injection into the app's own LLM calls, not the repo's agent-instruction files |
 | 7 | No provenance for AI-generated changes | process/organisational: not detectable from a repo |
 | 8 | Insecure defaults shipped to production | items 1, 6 and 8 |
 | 9 | Sensitive code/data sent to AI tools | process/organisational: not detectable from a repo (developer tooling; what the app itself sends to a third-party LLM API would be a separate, repo-detectable check) |
@@ -34,7 +35,7 @@ A vendor list from the NHI Management Group, **not an OWASP list**. Its page say
 ## Not sourced
 
 - GitGuardian secrets telemetry, named in `vibecoding-checklist.md`.
-- "Cloudflare's published test runs found roughly half of what repeated runs found" (`SKILL.md`, `ledger.md`, README).
+- "Cloudflare's published test runs found roughly half of what repeated runs found" (`SKILL.md`, `ledger.md`).
 - The OWASP, ISO and DPDPA mappings in `compliance-mapping.md`.
 - The checklist's incident descriptions ("documented, not hypothetical").
 

@@ -11,6 +11,7 @@ import json, sys
 def main(argv):
     if len(argv) != 2:
         sys.exit(__doc__)
+    sys.stdout.reconfigure(encoding="utf-8")  # prints titles and paths from the audited repo
     spec = json.load(open(argv[0], encoding="utf-8"))
     seen = json.load(open(argv[1], encoding="utf-8"))
     bad = [(p, seen.get(p["id"], "<missing>")) for p in spec["prompts"] if seen.get(p["id"]) != p["expect"]]

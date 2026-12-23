@@ -23,12 +23,35 @@ jobs:
       - run: python -I tests/test_reduce.py
       - run: python -I tests/test_emit.py
       - run: python -I tests/test_eval.py
+      - name: Shell scripts parse
+        run: git ls-files '*.sh' | xargs -n1 bash -n
+      - name: Both eval fixtures build
+        run: |
+          bash tests/eval/make-fixture.sh "$RUNNER_TEMP/fixture"
+          bash tests/eval/make-fixture-vibe.sh "$RUNNER_TEMP/fixture-vibe"
+      - name: install.sh lands the skills and the agent
+        run: |
+          export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude"
+          bash install.sh
+          for s in security-audit security-audit-dast security-audit-fix; do test -f "$CLAUDE_CONFIG_DIR/skills/$s/SKILL.md"; done
+          test -f "$CLAUDE_CONFIG_DIR/agents/security-audit-verifier.md"
       - name: Every pinned image tag exists
         run: |
           grep -ohE '`[a-z0-9.-]+(/[a-z0-9._-]+)+:v?[0-9][0-9.]*`' plugin/security-audit/references/fallbacks.md \
               plugin/security-audit-dast/references/dast-and-authz.md | tr -d '`' | sort -u | while read -r img; do
             docker manifest inspect "$img" >/dev/null && echo "ok   $img" || { echo "MISSING $img"; exit 1; }
           done
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python -I tests/lint.py
+      - run: python -I tests/test_reduce.py
+      - run: python -I tests/test_emit.py
+      - run: python -I tests/test_eval.py
 
   suppression-overrides:
     runs-on: ubuntu-latest

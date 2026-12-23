@@ -14,7 +14,8 @@
 ## Paths and variables
 
 `python -I "${CLAUDE_SKILL_DIR}/scripts/setup.py"` does the setup below and prints `SA=` and
-`NEUTRAL=`. By hand:
+`NEUTRAL=`. It refuses an `$SA` that is a symlink or another user's: then do not set up by hand in that
+directory either, point `TMPDIR` at a private one. By hand:
 
 ```bash
 umask 077      # scan artifacts can hold cleartext secrets (TruffleHog Raw): owner-only
@@ -240,12 +241,16 @@ Never open a raw scanner report in context: it is huge, and gitleaks and Truffle
 carries cleartext secrets (TruffleHog's `Raw` is unredacted, so never open
 `trufflehog.json` at all). Reduce each file in `$SA` to one row per hit (`rule ·
 path:line`; for dependencies, package, version, advisory ID, fixed-in) with
-`python -I "${CLAUDE_SKILL_DIR}/scripts/reduce.py" <gitleaks|trufflehog|semgrep|bandit|osv|trivy> "$SA/<file>.json"`.
-It reads fixed fields only, so `Secret`, `Match`, `Raw` and code
+`python -I "${CLAUDE_SKILL_DIR}/scripts/reduce.py" <gitleaks|trufflehog|semgrep|bandit|osv|trivy|sarif> "$SA/<file>"`.
+`sarif` covers checkov, hadolint, zizmor, gosec and grype: write their SARIF to `$SA` and it prints rule,
+`uri:line` and level. It reads fixed fields only, so `Secret`, `Match`, `Raw`, message text and code
 snippets cannot reach the transcript, and it copes with both shapes of semgrep `errors[].type`
 (a string, or a list such as `["PartialParsing", [...]]`). Its first line is the hit total and the top
 rules, which is where a noisy family shows up (`sast.md`); `--count` prints only the number, which is the
 canary check. Triage from that table, and open source only for the candidates that survive.
+
+A nonzero exit means a missing, empty or unparseable report (only TruffleHog's may be empty), and
+`scanned nothing` means the tool covered nothing (trivy also prints it for a repo with no lockfile or IaC). Both are coverage gaps, never `0 hits`.
 
 ## Probing for tools
 

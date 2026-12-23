@@ -25,7 +25,7 @@ workaround; upgrading is the only fix, and **if the app was online and unpatched
 
 ```bash
 npm ls react-server-dom-webpack react-server-dom-parcel react-server-dom-turbopack
-npx fix-react2shell-next@1.1.4        # official checker and version bumper
+npx fix-react2shell-next@1.1.4        # remediation only: the official fixer rewrites package.json
 ```
 
 Affected React packages at 19.0, 19.1.0, 19.1.1, 19.2.0 (patched 19.0.1, 19.1.2,
@@ -167,12 +167,13 @@ ACL SETUSER appuser on >PASS ~app:* +@read +@write -@admin -@dangerous -@scripti
 
 **Secrets in the built bundle.** Any variable with a public prefix (`REACT_APP_`,
 `VITE_`, `NEXT_PUBLIC_`, `GATSBY_`, `EXPO_PUBLIC_`) is substituted into the bundle at
-build time. Scan the built output, not just source — that is what removes false
-positives and catches indirect leaks.
+build time. Scan built output that already exists, not just source — that is what removes false
+positives and catches indirect leaks. Never build it yourself: that runs the project's code (SKILL.md).
+With no build output, say the bundle was not checked.
 
 ```bash
-npm run build
-rg -n 'sk-[A-Za-z0-9]{20,}|sk_live_|AKIA[0-9A-Z]{16}|service_role' dist build .next/static -g '*.js'
+# -l: file names only, a match is the key itself. --no-ignore: build output is usually gitignored
+rg -l --no-ignore 'sk-[A-Za-z0-9]{20,}|sk_live_|AKIA[0-9A-Z]{16}|service_role' dist build .next/static -g '*.js'
 ```
 
 **`dangerouslySetInnerHTML`** with a non-literal value, and no sanitizer in the same
@@ -300,7 +301,7 @@ Otherwise skip them, say so in Coverage, and rely on Semgrep plus osv-scanner on
 
 ```bash
 govulncheck ./...
-gosec -fmt=sarif -out=gosec.sarif -exclude-generated ./...
+gosec -fmt=sarif -out="$SA/gosec.sarif" -exclude-generated ./...   # then reduce.py sarif
 ```
 
 **G402, `InsecureSkipVerify: true`** — disables certificate verification entirely, so

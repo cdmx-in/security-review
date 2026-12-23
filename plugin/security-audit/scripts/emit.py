@@ -11,10 +11,14 @@ import hashlib
 import json
 import re
 import sys
+from urllib.parse import quote
 
 SEV = {"Critical": ("error", "9.5"), "High": ("error", "8.0"), "Medium": ("warning", "5.5"), "Low": ("note", "3.0")}
 VERDICTS = {"confirmed", "ambiguous", "needs_validation"}
-KEY_SHAPED = re.compile(r"AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|sk_live_[0-9A-Za-z]{20}|-----BEGIN [A-Z ]*PRIVATE KEY")
+KEY_SHAPED = re.compile(  # long enough that rule 1's 4-character prefix (sk_live_abcd…, AKIA…) still passes
+    r"A[KS]IA[0-9A-Z]{16}|gh[pousr]_[0-9A-Za-z_]{36}|github_pat_[0-9A-Za-z_]{22}|\bsk-(?:ant|proj)-[0-9A-Za-z_-]{20}"
+    r"|(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{20}|xox[abprs]-[0-9A-Za-z-]{10}|AIza[0-9A-Za-z_-]{35}|glpat-[0-9A-Za-z_-]{20}"
+    r"|npm_[0-9A-Za-z]{36}|-----BEGIN [A-Z ]*PRIVATE KEY")
 AT = re.compile(r"^(?P<path>[^:\\]+?):(?P<line>[1-9][0-9]*)$")
 
 
@@ -24,6 +28,11 @@ def check(i, r):
     for k in ("fp", "title", "v", "at", "why"):
         if not isinstance(r.get(k), str) or not r[k].strip():
             e.append(f"#{i}: missing {k}")
+    for k in ("sev", "cwe", "owasp"):
+        if r.get(k) is not None and not isinstance(r[k], str):
+            e.append(f"#{i}: {k} must be a string")
+    if e:
+        return e  # the checks below assume strings
     if r.get("v") not in VERDICTS:
         e.append(f"#{i}: v must be one of {sorted(VERDICTS)}")
     if r.get("v") == "needs_validation":
@@ -33,7 +42,8 @@ def check(i, r):
         e.append(f"#{i}: sev must be one of {list(SEV)}")
     m = AT.match(r.get("at") or "")
     if not m or m["path"].startswith(("/", "~")) or ".." in m["path"].split("/") or re.match(r"^[A-Za-z]:", m["path"]):
-        e.append(f"#{i}: at must be repo-relative path:line, got {r.get('at')!r}")
+        got = "" if KEY_SHAPED.search(r["at"]) else f", got {r['at']!r}"  # never echo a key, not even its tail
+        e.append(f"#{i}: at must be repo-relative path:line{got}")
     if r.get("cwe") and not re.fullmatch(r"CWE-[0-9]+", r["cwe"]):
         e.append(f"#{i}: cwe must look like CWE-639")
     for k, v in r.items():
@@ -54,7 +64,7 @@ def sarif(records):
             "ruleId": rid,
             "level": SEV[sev][0] if sev else "note",
             "message": {"text": f'{r["title"]}: {r["why"]}'},
-            "locations": [{"physicalLocation": {"artifactLocation": {"uri": path.removeprefix("./")}, "region": {"startLine": int(line)}}}],
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": quote(path.removeprefix("./"))}, "region": {"startLine": int(line)}}}],
             "partialFingerprints": {"securityAudit/v1": hashlib.sha256(r["fp"].encode()).hexdigest()[:32]},
             "properties": {"fp": r["fp"], "verdict": r["v"], "severity": sev, "owasp": r.get("owasp"), "cwe": r.get("cwe")},
         })
@@ -75,8 +85,10 @@ def main(argv):
     if problems:
         print("\n".join(problems), file=sys.stderr)
         sys.exit(2)
+    doc = sarif(records)  # built before the file is opened: a failure must not leave an empty SARIF behind
     with open(argv[1], "w", encoding="utf-8") as f:
-        json.dump(sarif(records), f, indent=2)
+        json.dump(doc, f, indent=2)
+    sys.stdout.reconfigure(encoding="utf-8")  # -I ignores PYTHONIOENCODING: a piped Windows stdout is cp1252
     print(f"{len(records)} results -> {argv[1]}")
 
 
