@@ -5,7 +5,7 @@ disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Write
 license: MIT
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
   author: Codemax IT Solutions Pvt. Ltd.
   homepage: https://cdmx.in
 ---

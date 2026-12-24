@@ -4,7 +4,7 @@ description: Use when the user asks for a security review, security audit, vulne
 allowed-tools: Read, Grep, Glob, Write, Agent, TodoWrite, Bash(semgrep *), Bash(gitleaks *), Bash(trufflehog *), Bash(trivy *), Bash(osv-scanner *), Bash(grype *), Bash(syft *), Bash(checkov *), Bash(hadolint *), Bash(zizmor *), Bash(bandit *), Bash(git rev-parse *), Bash(git rev-list *), Bash(git ls-tree *), Bash(git hash-object --no-filters *), Bash(git remote get-url *), Bash(python3 -I "${CLAUDE_SKILL_DIR}/scripts/reduce.py" *), Bash(python -I "${CLAUDE_SKILL_DIR}/scripts/reduce.py" *), Bash(python3 -I "${CLAUDE_SKILL_DIR}/scripts/setup.py"), Bash(python -I "${CLAUDE_SKILL_DIR}/scripts/setup.py"), Bash(python3 -I "${CLAUDE_SKILL_DIR}/scripts/emit.py" *), Bash(python -I "${CLAUDE_SKILL_DIR}/scripts/emit.py" *)
 license: MIT
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
   author: Codemax IT Solutions Pvt. Ltd.
   homepage: https://cdmx.in
 ---

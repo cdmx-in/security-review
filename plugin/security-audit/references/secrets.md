@@ -166,10 +166,9 @@ Three operational traps:
 
 - **In GitHub Actions, `fetch-depth: 0` is mandatory.** The default shallow clone means
   history-scanning tools scan exactly one commit while appearing to succeed.
-- **`.gitleaksignore` fingerprints are not portable.** They embed the OS path separator,
-  so an ignore file written on Windows silently fails in Linux CI. They are also
-  invalidated by squash-merges. Prefer path and rule allowlists in `.gitleaks.toml`,
-  which survive both.
+- **`.gitleaksignore` fingerprints with a commit SHA do not survive squash-merges.** Write
+  the SHA-less `path:rule:line` form, or prefer path and rule allowlists in
+  `.gitleaks.toml`. Releases from before February 2025 also embedded the OS path separator.
 - **TruffleHog verification makes outbound authentication attempts** to third-party APIs
   using the credentials it finds. That is what makes it accurate, and it is also real
   egress that may need sign-off in a regulated environment. Say so before enabling it.

@@ -8,6 +8,7 @@
   </style>
   <rect width="680" height="288" rx="12" fill="#0F172A"/>
   <circle cx="24" cy="24" r="6" fill="#F87171"/><circle cx="46" cy="24" r="6" fill="#FBBF24"/><circle cx="68" cy="24" r="6" fill="#34D399"/>
+  <text x="656" y="29" text-anchor="end" class="dim">example run</text>
 
   <text x="24" y="60" class="l" style="animation-delay:.2s"><tspan class="dim">&gt;</tspan> /security-audit</text>
   <text x="24" y="88" class="l" style="animation-delay:.8s"><tspan class="grn">✓</tspan> canaries <tspan class="dim">— semgrep · gitleaks · trufflehog · osv-scanner</tspan></text>

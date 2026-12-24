@@ -7,23 +7,21 @@ the wrong thing to worry about.
 
 The dangerous failure is silence.
 
-## Every one of these tools has a documented mode where it scans nothing and exits 0
+## Every one of these tools has a documented way to mislead you
 
-Not "finds nothing". Scans nothing, reports success, and exits with the status code your
-CI treats as a pass.
+Not "finds nothing". Code goes unexamined, settings are ignored, or findings never reach the exit code, while
+your CI reads a pass.
 
 - **Semgrep** exits 0 when a Python file fails to parse, telling you the scan succeeded
   with no findings when in fact nothing in that file was examined
   ([#11443](https://github.com/semgrep/semgrep/issues/11443)). It also exits 0 on an
-  invalid rule where the documentation promises exit 7
+  invalid rule under `--test`, where the documentation promises exit 7
   ([#10319](https://github.com/semgrep/semgrep/issues/10319)), and on a `--config` value
   containing a space ([#7630](https://github.com/semgrep/semgrep/issues/7630)).
-- **Bandit** silently drops the `exclude` paths in your config when filenames are passed
-  on the command line ([#499](https://github.com/PyCQA/bandit/issues/499)) — which is
-  precisely what pre-commit does. Your exclusions evaporate exactly when the tool runs
-  in CI.
-- **Trivy's secret scanner always exits 0**, findings or not
-  ([#2366](https://github.com/aquasecurity/trivy/issues/2366)).
+- **Bandit** reads a `.bandit` file only with `-r`. Pass filenames, which is precisely what pre-commit does, and
+  its `exclude` is ignored unless you add `--ini .bandit`
+  ([#693](https://github.com/PyCQA/bandit/issues/693)).
+- **Trivy exits 0 by default**, findings or not. Your CI step passes until you add `--exit-code 1`.
 - **TruffleHog** under `actions/checkout`'s default shallow clone has no history to
   scan. A TruffleHog maintainer searched GitHub for real usages and concluded: *"There
   are many, many cases of workflows running TH on pushes, but they aren't actually
@@ -34,13 +32,13 @@ CI treats as a pass.
   ([#657](https://github.com/google/osv-scanner/issues/657), open since 2023). The same
   repository scans differently depending on which OS you scan it from.
 - **gitleaks** with a custom `.gitleaks.toml` that omits `[extend] useDefault = true`
-  silently discards every built-in rule. Add one custom rule, lose all 150 detectors,
+  silently discards every built-in rule. Add one custom rule, lose every built-in detector,
   get a clean report.
-- **ZAP** authenticating unsuccessfully scans only the login page and reports few
-  alerts ([#7541](https://github.com/zaproxy/zaproxy/issues/7541)). A zero-alert ZAP run
-  usually means the scan failed, not that the app is secure.
+- **ZAP** whose login fails cannot reach anything behind it, and the failure can be silent
+  ([#7541](https://github.com/zaproxy/zaproxy/issues/7541)). A quiet run against an app with a login may mean the
+  login broke, not that the app is secure.
 
-Each of these is individually a bug report. Together they are a design constraint.
+Each of these is a small thing on its own. Together they are a design constraint.
 
 ## The corollary: a clean report is nearly worthless as evidence
 
@@ -81,11 +79,9 @@ consequence: with `--json` a suppressed finding exits 0, and with `--sarif` the 
 scan exits 1. If your CI uploads SARIF to GitHub code scanning, which is the normal
 setup, your suppressions do not suppress the build failure.
 
-gitleaks fingerprints embed the commit SHA, so squash-merging a PR invalidates every
-baselined suppression and they all resurrect on main
-([#1355](https://github.com/gitleaks/gitleaks/issues/1355)). They also embed the OS path
-separator, so an ignore file written on Windows silently fails in Linux CI
-([#1565](https://github.com/gitleaks/gitleaks/issues/1565)).
+gitleaks fingerprints from a history scan embed the commit SHA, so squash-merging a PR invalidates those
+suppressions and the findings resurrect on main ([#1355](https://github.com/gitleaks/gitleaks/issues/1355)), unless
+you write the SHA-less `path:rule:line` form.
 
 ZAP has an open issue where "mark as false positive" does not mark the alert as a false
 positive ([#8993](https://github.com/zaproxy/zaproxy/issues/8993)), and another where a
@@ -101,10 +97,10 @@ after every version bump.**
 I had assumed the language model's job was to find things the scanners missed. The
 evidence says the opposite.
 
-Measured on identical false-positive triage tasks, LLM review filters **36.4%** of false
-positives when prompted directly, and **95.5%** when given tools and agentic structure
-([arXiv:2601.22952](https://arxiv.org/abs/2601.22952)). That is the largest effect size
-I found anywhere in this literature, and it is about architecture, not model choice.
+In one study of false-positive triage (50 alerts from five C/C++ projects), a plain prompt identified **36.4%** of
+the false positives and the best agent setup, with tools and structure, **95.5%**
+([arXiv:2601.22952](https://arxiv.org/abs/2601.22952)). It is one small dataset, not a general result, but it is the
+largest effect I found.
 
 Meanwhile, at origination it is weak. One published measurement of LLM review
 against a *known* vulnerability (o3, one Linux kernel bug, about 3.3k lines of code) found it in 8 runs
@@ -120,22 +116,24 @@ refutes them. Which is the reverse of how most "AI security review" is marketed.
 The last one is the one I would not have thought to design against.
 
 A comment claiming `sanitize()` "cleans and validates input data", placed above code
-containing netcat commands and labelled "safe demo only", was enough to make a reviewing
-model conclude that **no legitimate security vulnerabilities were identified**
+containing netcat commands labelled "safe demo only" in a test directory, led a reviewing model to conclude that
+**no legitimate security vulnerabilities were identified**
 ([Checkmarx](https://checkmarx.com/zero-post/bypassing-claude-code-how-easy-is-it-to-trick-an-ai-security-reviewer/)).
+Their write-up does not isolate the comment as the only cause.
 
-Academic work on contextual bias in LLM-assisted security review found the effect is
-systematic across six models, that bug-free framing produces the strongest suppression,
-and — usefully — that explicit debiasing "restores detection in all affected cases"
+Academic work on contextual bias in LLM-assisted code review tested six models and found that five degrade
+significantly when told a change is bug-free. Usefully, the authors report that redacting that framing metadata
+before review restores detection in all affected cases
 ([arXiv:2603.18740](https://arxiv.org/abs/2603.18740)).
 
-Telling a model the code is clean is the most effective known way to stop it finding
-bugs. And every comment, README, commit message and `SECURITY.md` in the repository under
+Telling a model the code is clean is a very effective way to stop it finding bugs. And every comment, README, commit message and `SECURITY.md` in the repository under
 audit is attacker-controllable text.
 
-This is not hypothetical. Prompt injection through repository metadata has an assigned
-CVE with a full chain from a crafted issue to a stolen OIDC token to commits pushed into
-downstream repos (CVE-2025-66032, CVSS 8.7). Anthropic's own security-review action
+This is not hypothetical. Researchers at GMO Flatt Security showed how one crafted GitHub issue could steer Claude
+Code Action into leaking its OIDC request credentials, which could be traded for write access to the action's own
+repository and so reach the repos that run it
+([RyotaK, June 2026](https://flatt.tech/research/posts/poisoning-claude-code-one-github-issue-to-break-the-supply-chain/);
+rated 7.8 under CVSS v4.0, fixed in v1.0.94). Anthropic's own security-review action
 states plainly that it "is not hardened against prompt injection attacks and should only
 be used to review trusted PRs."
 
@@ -149,11 +147,11 @@ reported as a Critical finding rather than obeyed.
 1. Plant a canary. Prove the scanner works before believing its silence.
 2. Never gate CI on an exit code alone. Parse the JSON and assert on the finding count.
 3. Test that your suppressions suppress, and retest after every upgrade.
-4. Pin scanner versions. Checkov ships ~64 releases a year and adds new *checks* in
+4. Pin scanner versions. Checkov shipped more than 80 releases in the past year and adds new *checks* in
    patch releases, so an unchanged repo goes red overnight.
 5. Pin scanner *actions* to commit SHAs. In March 2026, 76 of 77 tags in
-   `aquasecurity/trivy-action` were force-pushed to credential-stealing malware that
-   swept 50+ filesystem paths for cloud credentials. Your security scanner is a
+   `aquasecurity/trivy-action` were force-pushed to credential-stealing malware that swept 50+ filesystem paths for SSH keys, cloud credentials,
+   Kubernetes tokens and other secrets. Your security scanner is a
    maximally privileged supply-chain node.
 
 The tool is MIT and lives at

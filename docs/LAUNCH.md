@@ -7,8 +7,8 @@ Rules research behind these choices is in `DISTRIBUTION.md` (this folder).
 
 ## 0. Before anything: the About section
 
-Needs org admin on `cdmx-in`. The repo currently has a null description, no topics and no
-homepage, so it surfaces in no GitHub search.
+Needs org admin on `cdmx-in`. The description and homepage are set; only some of the topics below are
+(checked 2026-12-24).
 
 **Description** (350 char limit, this is 273):
 
@@ -76,9 +76,8 @@ link drop. Flair: **Built with Claude Code**.
 >
 > **What I learned building it, which is the more useful half:**
 >
-> Every one of those scanners has a documented mode where it scans nothing and exits 0.
-> Semgrep on a parse error. Bandit silently dropping your excludes when filenames are
-> passed, which is exactly what pre-commit does. TruffleHog under the default shallow
+> Several of those scanners can exit 0 without having checked anything.
+> Semgrep on a parse error. TruffleHog under the default shallow
 > clone, where there is no history to scan. gitleaks with a custom config missing
 > `[extend] useDefault = true`, which deletes every built-in rule. A clean report is the
 > result people act on, so this is the failure that actually ships vulnerabilities.
@@ -116,9 +115,9 @@ community skills with install instructions.
 > gitleaks, TruffleHog, Trivy, osv-scanner, ZAP — and verifies every finding against
 > source before reporting.
 >
-> The thing I did not expect: nearly all of those tools have a mode where they scan
-> nothing and exit 0. Semgrep on a parse error. Bandit dropping excludes under
-> pre-commit. TruffleHog under a shallow clone. A clean report is what people ship on.
+> The thing I did not expect: several of those tools can exit 0 without having
+> checked anything. Semgrep on a parse error. gitleaks with a custom config that
+> drops every built-in rule. TruffleHog under a shallow clone. A clean report is what people ship on.
 >
 > So it plants a canary and proves the scanner works before trusting its silence.
 >

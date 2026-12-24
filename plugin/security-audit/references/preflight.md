@@ -96,15 +96,14 @@ in the report's coverage section.
 
 ## Never trust an exit code alone
 
-All three scanners here ship documented silent-failure modes that exit 0 while having
-scanned nothing:
+All three scanners here ship documented silent failures that can still exit 0:
 
 - Semgrep exits 0 on Python parse errors and reports "no findings" (#11443), on an
-  invalid rule where the docs promise 7 (#10319), on a space in `--config` (#7630), and
+  invalid rule under `--test` where the docs promise 7 (#10319), on a space in `--config` (#7630), and
   when multicore parallelism silently produces zero findings on high-vCPU hosts with
   constrained memory (#11606).
-- Bandit ignores `exclude` config entirely when filenames are passed on the command
-  line (#499, #657, #693), so it scans what you told it to skip.
+- Bandit reads a `.bandit` file only with `-r`: pass filenames and its `exclude` is
+  ignored unless you add `--ini .bandit` (#657, #693), so it scans what you told it to skip.
 - Checkov silently ignores unknown check IDs passed to `--check` (#7614), skips
   Kustomize and Helm charts whose build emits warnings (#7599, #7605), and passes when
   an external module fails to load (#7314).

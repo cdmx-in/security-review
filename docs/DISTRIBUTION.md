@@ -27,7 +27,7 @@ search results for any relevant query (VERIFIED: searched `claude code security 
 Two other facts that shape everything below:
 
 1. The repo is named `security-review`. Claude Code ships a built-in `/security-review`
-   command (VERIFIED, the README acknowledges this). Every search for "claude code
+   command (VERIFIED). Every search for "claude code
    security review" resolves to Anthropic's own docs and the built-in feature, not to
    this repo. The skill inside is named `security-audit`, so repo name and product name
    already disagree.
