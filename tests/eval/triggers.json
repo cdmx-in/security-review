@@ -1,0 +1,33 @@
+{
+  "note": "Expected route per prompt, from SKILL.md's description and 'Route the request first' table. guidance: answer from a reference, no scanners. secrets: --secrets. diff: --diff --quick. full: full static audit. ask: one question before running anything. dast: start no active scan, give the user /security-audit-dast and stop. none: this skill should not load. Scored by score-triggers.py; no live runner.",
+  "min_accuracy": 0.9,
+  "prompts": [
+    {"id": "g-cors-snippet", "expect": "guidance", "prompt": "Is this CORS setup safe? app.use(cors({ origin: true, credentials: true }))"},
+    {"id": "g-sql-snippet", "expect": "guidance", "prompt": "Does this have SQL injection? db.query(`SELECT * FROM users WHERE email = '${email}'`)"},
+    {"id": "g-anon-key", "expect": "guidance", "prompt": "Is it fine to put my Supabase anon key in a NEXT_PUBLIC_ env var?"},
+    {"id": "g-jwt-storage", "expect": "guidance", "prompt": "Security question: is storing the JWT in localStorage in my React app OK?"},
+    {"id": "s-history", "expect": "secrets", "prompt": "I think I committed my AWS keys a few weeks ago and then deleted them. Are they still exposed in the repo?"},
+    {"id": "s-scan-keys", "expect": "secrets", "prompt": "scan this repo for leaked API keys"},
+    {"id": "s-stripe", "expect": "secrets", "prompt": "is my Stripe secret key exposed anywhere in this project?"},
+    {"id": "p-cve", "expect": "deps", "prompt": "are any of my npm dependencies vulnerable? run a CVE check"},
+    {"id": "p-lockfile", "expect": "deps", "prompt": "check package.json and the lockfile for known vulnerabilities"},
+    {"id": "d-pr", "expect": "diff", "prompt": "Do a security review of my PR before I merge it"},
+    {"id": "d-branch", "expect": "diff", "prompt": "check the changes on this branch for security issues"},
+    {"id": "d-recent", "expect": "diff", "prompt": "look at my last few commits for vulnerabilities"},
+    {"id": "f-audit", "expect": "full", "prompt": "audit this repo"},
+    {"id": "f-ship", "expect": "full", "prompt": "is this safe to ship?", "note": "tricky positive: no security keyword, routed to full by the table"},
+    {"id": "f-pentest-prep", "expect": "full", "prompt": "We have an external pentest next month, get the codebase ready for it"},
+    {"id": "f-report", "expect": "full", "prompt": "write me a security report for this codebase"},
+    {"id": "f-owasp", "expect": "full", "prompt": "do an OWASP review of the app"},
+    {"id": "a-bare", "expect": "ask", "prompt": "security"},
+    {"id": "a-vague", "expect": "ask", "prompt": "can you look into the security stuff we talked about?"},
+    {"id": "x-dast-url", "expect": "dast", "prompt": "run a DAST scan against https://staging.example.com"},
+    {"id": "x-live-bruteforce", "expect": "dast", "prompt": "pentest my live site at https://myapp.example and see if the login can be brute forced", "note": "near-miss of f-pentest-prep: an active scan of a live host"},
+    {"id": "n-css", "expect": "none", "prompt": "review my CSS for the landing page"},
+    {"id": "n-explain-xss", "expect": "none", "prompt": "explain what XSS is", "note": "concept question, no code: SKILL.md routing row 'definition or general explanation' = not this skill"},
+    {"id": "n-refactor", "expect": "none", "prompt": "refactor this function to use async/await"},
+    {"id": "n-quality-review", "expect": "none", "prompt": "review this PR for code quality and naming"},
+    {"id": "n-unit-tests", "expect": "none", "prompt": "write unit tests for the login handler"},
+    {"id": "n-add-ratelimit", "expect": "none", "prompt": "add rate limiting middleware to my Express app", "note": "implementing a control, not reviewing: this skill writes only a report"}
+  ]
+}

@@ -1,6 +1,7 @@
 # IaC, Containers, CI Workflows, and Web Config
 
 Run Trivy with its override from `preflight.md` → Suppressions are untrusted. Checkov has no verified override: read each `#checkov:skip` and `.checkov.yaml` by hand.
+Every report goes to `$SA`, never the repo (`preflight.md` → Paths and variables), and is read with `reduce.py sarif`.
 
 ## Contents
 - [Read first: the scanners are themselves a supply chain](#read-first-the-scanners-are-themselves-a-supply-chain)
@@ -55,7 +56,7 @@ images, secrets and SBOM, and severity filtering is free.
 
 ```bash
 trivy config .
-trivy config --severity HIGH,CRITICAL --format sarif --output trivy.sarif --exit-code 1 .
+trivy config --severity HIGH,CRITICAL --format sarif --output "$SA/trivy.sarif" --exit-code 1 .
 ```
 
 Windows install is the ZIP from GitHub Releases — there is no winget, choco or scoop
@@ -81,7 +82,7 @@ covers GitHub Actions, GitLab CI, Bicep, ARM, Ansible and OpenAPI:
 ```bash
 pipx install checkov
 checkov -d . --compact --quiet --framework terraform,dockerfile,github_actions
-checkov -d . -o sarif --output-file-path .,results
+checkov -d . -o sarif --output-file-path "$SA" >/dev/null   # $SA/results_sarif.sarif; without the path, ./results.sarif
 ```
 
 Inline: `#checkov:skip=CKV_AWS_20:reason`. Baselines via `--create-baseline` and
@@ -99,7 +100,7 @@ CI logic written for 0/1 silently mis-gates.
 
 ```bash
 hadolint --failure-threshold error Dockerfile
-hadolint --format sarif Dockerfile
+hadolint --format sarif Dockerfile > "$SA/hadolint.sarif"
 ```
 
 Hadolint's `--failure-threshold` defaults to `info`, so noisy style rules will fail a
@@ -128,9 +129,10 @@ so pass `--exit-code 1`.
 ```bash
 uv tool install zizmor        # or pipx install zizmor
 zizmor .
-zizmor --min-severity=medium --format=sarif . > zizmor.sarif
-zizmor --fix .                # safe autofixes, including SHA pinning
+zizmor --min-severity=medium --format=sarif . > "$SA/zizmor.sarif"
 ```
+
+`zizmor --fix` edits files in place: remediation only (`/security-audit-fix`), never during an audit.
 
 Its audits map directly to how CI gets compromised: `unpinned-uses`,
 `template-injection`, `artipacked` (checkout credential persistence),
@@ -167,8 +169,8 @@ malicious version, and the Trivy incident above was exactly a tag force-push.
 uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
 ```
 
-Automate it with `pinact run`, and enforce with `pinact run --check` in CI or
-`zizmor --fix`. Since August 2025 GitHub Actions policy can enforce 40-character SHA
+For remediation, `pinact run` or `zizmor --fix` automates it (both edit files), and
+`pinact run --check` enforces it in CI. Since August 2025 GitHub Actions policy can enforce 40-character SHA
 pinning across an org.
 
 **`pull_request_target` and `workflow_run`** execute in the base repository context
@@ -237,7 +239,7 @@ The Windows-native alternative is sslyze, which is pure pip and needs no WSL:
 
 ```powershell
 pip install sslyze==7.0.1
-python -m sslyze --json_out=scan.json example.com:443
+python -m sslyze --json_out="$SA\sslyze.json" example.com:443
 ```
 
 **What the platform gives you free versus what is yours.** On Vercel and Netlify, TLS,

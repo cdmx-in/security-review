@@ -79,5 +79,11 @@ for p in glob.glob("plugin/*/references/*.md"):
     if os.path.getsize(p) > 8192 and not re.search(r"^## Contents\s*$", "\n".join(read(p).splitlines()[:40]), re.M):
         bad.append(f"no '## Contents' in first 40 lines of {p} (over 8 KB)")
 
+# 9. report.md's "OWASP Top 10:2025 coverage" section has a table row for each of A01..A10
+sec = re.search(r"^## OWASP Top 10:2025 coverage\s*$(.*?)(?=^## |\Z)", read("plugin/security-audit/references/report.md"), re.M | re.S)
+for n in range(1, 11):
+    if not sec or not re.search(rf"^\| A{n:02d}:2025 ", sec.group(1), re.M):
+        bad.append(f"report.md: no 'A{n:02d}:2025' row in '## OWASP Top 10:2025 coverage'")
+
 print("\n".join(bad) or "lint: ok")
 sys.exit(1 if bad else 0)

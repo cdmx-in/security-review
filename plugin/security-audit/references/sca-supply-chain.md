@@ -3,6 +3,7 @@
 ## Procedure (Phase 4)
 
 Run the scanners matching the lockfiles found, using the assembled osv-scanner command in `preflight.md` → Real-scan commands (it carries `--config` and `--no-ignore`). Trivy follows the same override rule.
+Reports go to `$SA`, never the repo; read SARIF with `reduce.py sarif`.
 
 Beyond CVE counts, check the things that actually bite AI-generated projects:
 - **Hallucinated packages** — a dependency that does not exist upstream, or was
@@ -72,7 +73,7 @@ winget install Google.OSVScanner    # or: scoop install osv-scanner
 
 ```bash
 osv-scanner scan source -r .
-osv-scanner scan source -r . --format sarif --output osv.sarif
+osv-scanner scan source -r . --format sarif --output "$SA/osv.sarif"
 osv-scanner scan source -L package-lock.json
 osv-scanner scan source -r . --licenses="MIT,Apache-2.0,BSD-3-Clause"
 ```
@@ -120,7 +121,7 @@ trivy --version    # must be >= 0.70
 trivy fs --scanners vuln .
 trivy fs --scanners vuln,misconfig,secret,license .
 trivy fs --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed .
-trivy fs --format sarif --output trivy.sarif .
+trivy fs --format sarif --output "$SA/trivy.sarif" .
 trivy image myapp:latest
 trivy repo https://github.com/org/repo
 ```
@@ -155,12 +156,13 @@ mysteriously times out is this, essentially every time.
 npm audit --omit=dev --audit-level=high
 npm audit --json
 npm audit signatures          # verifies registry signatures and provenance
-npm audit fix --dry-run
 ```
 
 ```bash
 pnpm audit --audit-level high --prod --json
 ```
+
+`npm audit fix` and `pip-audit --fix` change the project: remediation only (`/security-audit-fix`).
 
 `--omit=dev --audit-level=high` is the sane default; unfiltered `npm audit` is
 notoriously noisy on dev-only advisories and trains people to ignore it.
@@ -190,7 +192,6 @@ pip-audit                                    # current environment
 pip-audit --no-deps -r requirements.txt      # pinned file, fast path
 pip-audit -f json
 pip-audit --ignore-vuln GHSA-xxxx-yyyy-zzzz
-pip-audit --fix --dry-run
 ```
 
 Exit 0 clean, 1 on findings. No SARIF, no severity filter — ID-based suppression only.
@@ -227,9 +228,9 @@ Parse the output or run it twice if you need both a gate and a report.
 ## Grype and Syft
 
 ```bash
-syft dir:. -o cyclonedx-json=sbom.cdx.json
-grype sbom:./sbom.cdx.json --fail-on high
-grype dir:. -o sarif
+syft dir:. -o "cyclonedx-json=$SA/sbom.cdx.json"
+grype "sbom:$SA/sbom.cdx.json" --fail-on high -o sarif > "$SA/grype.sarif"
+grype dir:. -o sarif > "$SA/grype.sarif"
 ```
 
 `--fail-on high` exits **2**, not 1. Suppression lives in `.grype.yaml`.
@@ -270,7 +271,7 @@ observed patterns are outright fabrication (51%), conflation of two real package
 
 ```bash
 pip install guarddog==3.2.0
-guarddog npm verify package-lock.json --output-format sarif
+guarddog npm verify package-lock.json --output-format sarif > "$SA/guarddog.sarif"
 guarddog pypi verify requirements.txt
 ```
 

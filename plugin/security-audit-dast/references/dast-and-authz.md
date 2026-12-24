@@ -135,7 +135,7 @@ Default rate limit is 150 requests/second, which will overwhelm a dev box. Throt
 ```powershell
 nuclei -u http://localhost:3000 -severity low,medium,high,critical `
        -etags dos,fuzz,intrusive -no-interactsh -rl 50 -c 10 -timeout 10 `
-       -jsonl-export nuclei.jsonl -o nuclei.txt
+       -jsonl-export "$env:TEMP\security-audit\nuclei.jsonl" -o "$env:TEMP\security-audit\nuclei.txt"
 ```
 
 - `-etags dos,fuzz,intrusive` excludes denial-of-service, fuzzing, and intrusive templates. Add `bruteforce,headless` to exclude those classes too.
@@ -145,7 +145,7 @@ nuclei -u http://localhost:3000 -severity low,medium,high,critical `
 ### DAST fuzzing mode (explicitly ACTIVE and destructive)
 
 ```powershell
-nuclei -u http://localhost:3000 -dast -fa low -rl 50 -jsonl-export dast.jsonl
+nuclei -u http://localhost:3000 -dast -fa low -rl 50 -jsonl-export "$env:TEMP\security-audit\nuclei-dast.jsonl"
 ```
 
 `-dast` mutates every parameter with injection payloads. Treat it exactly like a ZAP full scan: destructive, subject to the authorization gate, dev/staging only. `-fa high` multiplies payload count. Ctrl+C writes a resume file.
